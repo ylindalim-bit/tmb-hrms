@@ -7066,7 +7066,9 @@ def payslip_range(emp_id):
 @app.route("/employees/<emp_id>/print-ic.pdf")
 def employee_print_ic(emp_id):
     """The employee's IC / Passport copies on A4 for printing - photos straightened and placed two to a page, PDFs
-    appended as they are. All of them in upload order, or only the files named by ?ids= in that order (top first)."""
+    appended as they are. All of them in upload order, or only the files named by ?ids= in that order (top first).
+    Printed clean: no header or file names, and the background around each card cut away (?raw=1 keeps the photos
+    as uploaded)."""
     db = get_db()
     emp = db.execute("SELECT full_name FROM employees WHERE emp_id=?", (emp_id,)).fetchone()
     if emp is None:
@@ -7078,8 +7080,7 @@ def employee_print_ic(emp_id):
     if picked:
         by_id = {d["id"]: d for d in docs}
         docs = [by_id[i] for i in picked if i in by_id]
-    data = _a4_print_pdf(os.path.join(UPLOAD_DIR, emp_id), docs,
-                         f"{emp_id} - {emp['full_name']} - IC / Passport Copy", 2)
+    data = _a4_print_pdf(os.path.join(UPLOAD_DIR, emp_id), docs, "", 2, trim=request.args.get("raw") != "1")
     if data is None:
         return "There is no IC / Passport copy (PDF, JPG or PNG) to print for this employee.", 404
     return send_file(io.BytesIO(data), mimetype="application/pdf", as_attachment=False,
@@ -9346,7 +9347,68 @@ def _image_to_pdf_page_bytes(image_path):
 PRINT_A4_KINDS = {"ic": 2, "passport": 2, "bank_proof": 2, "signed_loe": 1, "medical": 1, "photo": 1}
 
 
-def _a4_print_pdf(app_dir, docs, title, per_page):
+def _trim_photo_background(im):
+    """Cuts away the table / cloth around a photographed card or passport page and straightens it, leaving white
+    paper around it. Only when a clear card-shaped object sits on a fairly even background - otherwise (busy
+    background, scan already trimmed, anything unsure) the picture is returned exactly as it was."""
+    from PIL import ImageChops, ImageDraw, ImageFilter
+    resample = getattr(PILImage, "Resampling", PILImage)
+    small = im.copy()
+    small.thumbnail((500, 500))
+    w, h = small.size
+    ring = max(2, min(w, h) // 100)
+    edge = []
+    for box in ((0, 0, w, ring), (0, h - ring, w, h), (0, 0, ring, h), (w - ring, 0, w, h)):
+        edge += list(small.crop(box).getdata())
+    bg = tuple(sorted(p[i] for p in edge)[len(edge) // 2] for i in range(3))
+    if sum(max(abs(p[i] - bg[i]) for i in range(3)) <= 45 for p in edge) < 0.7 * len(edge):
+        return im
+    r, g, b = ImageChops.difference(small, PILImage.new("RGB", small.size, bg)).split()
+    mask = ImageChops.lighter(ImageChops.lighter(r, g), b).point(lambda v: 255 if v > 45 else 0)
+    mask = mask.filter(ImageFilter.MinFilter(5)).filter(ImageFilter.MaxFilter(5))   # drop specks
+
+    def area(angle):
+        found = mask.rotate(angle).getbbox()
+        return (found[2] - found[0]) * (found[3] - found[1]) if found else w * h
+
+    angle = min((a / 4 for a in range(-32, 33)), key=lambda a: (area(a), abs(a)))   # up to 8 degrees of tilt
+    turned = mask.rotate(angle)
+
+    def longest_run(values):
+        limit, best, start = max(values) * 0.5, (0, 0), None
+        for i, v in enumerate(list(values) + [-1]):
+            if v > limit and start is None:
+                start = i
+            elif v <= limit and start is not None:
+                if i - start > best[1] - best[0]:
+                    best = (start, i)
+                start = None
+        return best
+
+    top, bottom = longest_run(list(turned.resize((1, h), resample.BOX).getdata()))
+    left, right = longest_run(list(turned.resize((w, 1), resample.BOX).getdata()))
+    bw, bh = right - left, bottom - top
+    if bw <= 0 or bh <= 0 or not 0.2 <= bw * bh / (w * h) <= 0.985:
+        return im
+    if not 1.2 <= max(bw, bh) / min(bw, bh) <= 1.85:      # ID cards are about 1.59, passport pages about 1.42
+        return im
+    filled = list(turned.crop((left, top, right, bottom)).resize((1, 1), resample.BOX).getdata())[0]
+    if filled < 0.7 * 255:
+        return im
+    whole = im.rotate(angle, resample=resample.BICUBIC, fillcolor=bg)
+    sx, sy = im.width / w, im.height / h
+    inset = max(1, round(0.004 * bw * sx))
+    card = whole.crop((round(left * sx) + inset, round(top * sy) + inset,
+                       round(right * sx) - inset, round(bottom * sy) - inset))
+    corners = PILImage.new("L", card.size, 0)
+    ImageDraw.Draw(corners).rounded_rectangle((0, 0, card.width - 1, card.height - 1),
+                                              radius=round(0.038 * max(card.size)), fill=255)
+    out = PILImage.new("RGB", card.size, "white")
+    out.paste(card, mask=corners)
+    return out
+
+
+def _a4_print_pdf(app_dir, docs, title, per_page, trim=False):
     """One A4 PDF of a candidate's uploaded files for printing: JPG/PNG are straightened (phone photos are often
     sideways), shrunk to fit and placed `per_page` to a page (I/C front above back); PDFs are appended as they are."""
     from PIL import ImageOps
@@ -9363,7 +9425,8 @@ def _a4_print_pdf(app_dir, docs, title, per_page):
             margin = 1.5 * cm
             cv.setFont("Helvetica", 8)
             cv.setFillColor(colors.HexColor("#6b7280"))
-            cv.drawString(margin, ph - 1.0 * cm, title)
+            if title:
+                cv.drawString(margin, ph - 1.0 * cm, title)
             slot_h = (ph - 2 * margin - 0.6 * cm) / per_page
             for n, (im, caption) in enumerate(group):
                 max_w, max_h = pw - 2 * margin, slot_h - 0.8 * cm
@@ -9375,8 +9438,9 @@ def _a4_print_pdf(app_dir, docs, title, per_page):
                 im.save(ib, "JPEG", quality=88)
                 ib.seek(0)
                 cv.drawImage(ImageReader(ib), x, y, width=dw, height=dh)
-                cv.setFont("Helvetica", 7)
-                cv.drawString(x, y - 0.35 * cm, caption)
+                if title:
+                    cv.setFont("Helvetica", 7)
+                    cv.drawString(x, y - 0.35 * cm, caption)
             cv.showPage()
             cv.save()
             buf.seek(0)
@@ -9400,6 +9464,8 @@ def _a4_print_pdf(app_dir, docs, title, per_page):
                     im = im.convert("RGB")
                     if max(im.size) > 2400:
                         im.thumbnail((2400, 2400))
+                    if trim:
+                        im = _trim_photo_background(im)
                     images.append((im.copy(), d["original_name"]))
             elif ext == "pdf":
                 flush(images); images = []

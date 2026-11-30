@@ -1003,7 +1003,9 @@
         </select></div>
       <button class="btn" type="submit">Print these two (1 page)</button>
       <a class="btn secondary" href="{{ url_for('employee_print_ic', emp_id=emp.emp_id) }}" target="_blank" rel="noopener">Print all files</a>
+      <label style="display:flex; gap:6px; align-items:center; font-weight:400; margin:0;"><input type="checkbox" name="raw" value="1" style="width:auto;"> Keep the photo background</label>
     </form>
+    <p style="font-size:12px; color:var(--muted); margin-bottom:0;">The background around each card is cut away automatically. Check the result; tick the box if anything is cut off.</p>
   </div>
   {% endif %}
   {% if documents %}

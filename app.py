@@ -7065,8 +7065,8 @@ def payslip_range(emp_id):
 
 @app.route("/employees/<emp_id>/print-ic.pdf")
 def employee_print_ic(emp_id):
-    """The employee's IC / Passport copies on A4 for printing - photos straightened and placed two to a page, in the
-    order they were uploaded; PDFs appended as they are."""
+    """The employee's IC / Passport copies on A4 for printing - photos straightened and placed two to a page, PDFs
+    appended as they are. All of them in upload order, or only the files named by ?ids= in that order (top first)."""
     db = get_db()
     emp = db.execute("SELECT full_name FROM employees WHERE emp_id=?", (emp_id,)).fetchone()
     if emp is None:
@@ -7074,6 +7074,10 @@ def employee_print_ic(emp_id):
     docs = db.execute(
         "SELECT * FROM employee_documents WHERE emp_id=? AND doc_type='IC / Passport Copy' ORDER BY id", (emp_id,)
     ).fetchall()
+    picked = list(dict.fromkeys(request.args.getlist("ids", type=int)))
+    if picked:
+        by_id = {d["id"]: d for d in docs}
+        docs = [by_id[i] for i in picked if i in by_id]
     data = _a4_print_pdf(os.path.join(UPLOAD_DIR, emp_id), docs,
                          f"{emp_id} - {emp['full_name']} - IC / Passport Copy", 2)
     if data is None:

@@ -988,7 +988,23 @@
   </form>
 
   {% if documents and documents|selectattr("doc_type", "equalto", "IC / Passport Copy")|list %}
-  <div style="margin-top:16px;"><a class="btn" href="{{ url_for('employee_print_ic', emp_id=emp.emp_id) }}" target="_blank" rel="noopener">Print IC / Passport (A4)</a></div>
+  {% set ic_docs = documents|selectattr("doc_type", "equalto", "IC / Passport Copy")|sort(attribute="id")|list %}
+  <div style="margin-top:16px; border-top:1px solid var(--border); padding-top:12px;">
+    <strong>Print IC / Passport on A4</strong>
+    <form method="get" action="{{ url_for('employee_print_ic', emp_id=emp.emp_id) }}" target="_blank" style="display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; margin-top:8px;">
+      <div><label>Top of page</label>
+        <select name="ids" style="width:auto; max-width:320px;">
+          {% for d in ic_docs %}<option value="{{ d.id }}" {% if loop.index == 1 %}selected{% endif %}>{{ d.original_name }}</option>{% endfor %}
+        </select></div>
+      <div><label>Bottom of page</label>
+        <select name="ids" style="width:auto; max-width:320px;">
+          <option value="">(nothing)</option>
+          {% for d in ic_docs %}<option value="{{ d.id }}" {% if loop.index == 2 %}selected{% endif %}>{{ d.original_name }}</option>{% endfor %}
+        </select></div>
+      <button class="btn" type="submit">Print these two (1 page)</button>
+      <a class="btn secondary" href="{{ url_for('employee_print_ic', emp_id=emp.emp_id) }}" target="_blank" rel="noopener">Print all files</a>
+    </form>
+  </div>
   {% endif %}
   {% if documents %}
   <div class="table-wrap" style="margin-top:16px;">

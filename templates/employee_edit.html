@@ -1001,6 +1001,12 @@
           <option value="">(nothing)</option>
           {% for d in ic_docs %}<option value="{{ d.id }}" {% if loop.index == 2 %}selected{% endif %}>{{ d.original_name }}</option>{% endfor %}
         </select></div>
+      <div><label>Brightness</label>
+        <select name="light" style="width:auto;">
+          <option value="1" selected>Brighter</option>
+          <option value="2">Extra bright</option>
+          <option value="0">As photographed</option>
+        </select></div>
       <button class="btn" type="submit">Print these two (1 page)</button>
       <a class="btn secondary" href="{{ url_for('employee_print_ic', emp_id=emp.emp_id) }}" target="_blank" rel="noopener">Print all files</a>
       <label style="display:flex; gap:6px; align-items:center; font-weight:400; margin:0;"><input type="checkbox" name="raw" value="1" style="width:auto;"> Keep the photo background</label>

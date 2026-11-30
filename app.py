@@ -7067,8 +7067,8 @@ def payslip_range(emp_id):
 def employee_print_ic(emp_id):
     """The employee's IC / Passport copies on A4 for printing - photos straightened and placed two to a page, PDFs
     appended as they are. All of them in upload order, or only the files named by ?ids= in that order (top first).
-    Printed clean: no header or file names, and the background around each card cut away (?raw=1 keeps the photos
-    as uploaded)."""
+    Printed clean: no header or file names, and the background around each card cut away (?raw=1 keeps the
+    background). Brightened for paper: ?light=1 (default), 2 for extra bright, 0 for as photographed."""
     db = get_db()
     emp = db.execute("SELECT full_name FROM employees WHERE emp_id=?", (emp_id,)).fetchone()
     if emp is None:
@@ -7080,7 +7080,8 @@ def employee_print_ic(emp_id):
     if picked:
         by_id = {d["id"]: d for d in docs}
         docs = [by_id[i] for i in picked if i in by_id]
-    data = _a4_print_pdf(os.path.join(UPLOAD_DIR, emp_id), docs, "", 2, trim=request.args.get("raw") != "1")
+    data = _a4_print_pdf(os.path.join(UPLOAD_DIR, emp_id), docs, "", 2, trim=request.args.get("raw") != "1",
+                         light=request.args.get("light", 1, type=int))
     if data is None:
         return "There is no IC / Passport copy (PDF, JPG or PNG) to print for this employee.", 404
     return send_file(io.BytesIO(data), mimetype="application/pdf", as_attachment=False,
@@ -9408,7 +9409,32 @@ def _trim_photo_background(im):
     return out
 
 
-def _a4_print_pdf(app_dir, docs, title, per_page, trim=False):
+def _brighten_for_print(im, level):
+    """Phone photos of cards print darker than they look on screen: stretches the picture's own darkest-to-lightest
+    range, lifts the middle tones (level 1 = brighter, 2 = extra bright) and sharpens lightly. Colours are kept."""
+    from PIL import ImageFilter
+    gamma = {1: 0.78, 2: 0.6}.get(level)
+    if gamma is None:
+        return im
+    counts = im.convert("L").histogram()[:253]   # pure white (the paper round a trimmed card) doesn't count
+    total = sum(counts)
+    if not total:
+        return im
+
+    def level_at(share):
+        seen = 0
+        for value, n in enumerate(counts):
+            seen += n
+            if seen >= share * total:
+                return value
+        return 252
+
+    low, high = min(level_at(0.01), 70), max(level_at(0.985), 150)
+    table = [round(252 * min(max((v - low) / (high - low), 0), 1) ** gamma) for v in range(255)] + [255]
+    return im.point(table * 3).filter(ImageFilter.UnsharpMask(radius=2, percent=70, threshold=3))
+
+
+def _a4_print_pdf(app_dir, docs, title, per_page, trim=False, light=0):
     """One A4 PDF of a candidate's uploaded files for printing: JPG/PNG are straightened (phone photos are often
     sideways), shrunk to fit and placed `per_page` to a page (I/C front above back); PDFs are appended as they are."""
     from PIL import ImageOps
@@ -9466,6 +9492,8 @@ def _a4_print_pdf(app_dir, docs, title, per_page, trim=False):
                         im.thumbnail((2400, 2400))
                     if trim:
                         im = _trim_photo_background(im)
+                    if light:
+                        im = _brighten_for_print(im, light)
                     images.append((im.copy(), d["original_name"]))
             elif ext == "pdf":
                 flush(images); images = []

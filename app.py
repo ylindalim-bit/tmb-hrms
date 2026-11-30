@@ -277,7 +277,7 @@ def _add_zero_pay_notes(ws, start_row, notes):
     return row - 1
 
 
-from flask import Flask, Response, abort, g, redirect, render_template, request, send_file, send_from_directory, session, url_for
+from flask import Flask, Response, abort, g, jsonify, redirect, render_template, request, send_file, send_from_directory, session, url_for
 from werkzeug.datastructures import MultiDict
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
@@ -12760,6 +12760,45 @@ def _leave_working_dates(db, emp_id, start_date, end_date):
             out.append(iso)
         day += datetime.timedelta(days=1)
     return out
+
+
+def _leave_day_count(db, emp_id, args):
+    """What the application screen shows while dates are being picked - counted exactly as saving the request will."""
+    leave_type, start, end = args.get("type", ""), args.get("start", ""), args.get("end", "")
+    try:
+        d0, d1 = datetime.date.fromisoformat(start), datetime.date.fromisoformat(end)
+    except ValueError:
+        return {"error": "dates"}
+    if d1 < d0 or (d1 - d0).days > 366:
+        return {"error": "range"}
+    total = (d1 - d0).days + 1
+    working_only = leave_type in WORKING_DAY_LEAVE_TYPES
+    days = len(_leave_working_dates(db, emp_id, start, end)) if working_only else total
+    out = {"days": days, "calendar": total, "working_only": working_only}
+    if leave_type == "Annual Leave":
+        left = _al_days_available(db, emp_id, d0.year)
+        if left is not None:
+            out.update(al_left=max(left, 0), year=d0.year)
+    return out
+
+
+@app.route("/portal/leave/day-count")
+@portal_login_required
+def portal_leave_day_count():
+    db = get_db()
+    return jsonify(_leave_day_count(db, current_portal_employee(db)["emp_id"], request.args))
+
+
+@app.route("/leave-requests/day-count")
+def hr_leave_day_count():
+    db = get_db()
+    emp = db.execute("SELECT emp_id, leave_approver_username FROM employees WHERE emp_id=?",
+                     (request.args.get("emp_id", ""),)).fetchone()
+    if emp is None:
+        return jsonify({"error": "employee"})
+    if session.get("hr_role") == "approver" and emp["leave_approver_username"] != session["hr_username"]:
+        abort(403)
+    return jsonify(_leave_day_count(db, emp["emp_id"], request.args))
 
 
 def _leave_request_dates(db, lr):

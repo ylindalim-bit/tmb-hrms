@@ -1,0 +1,39 @@
+<script>
+// Days shown here come from the server, so they always match what is saved: rest days, off days and public
+// holidays are not leave days (Unpaid Leave counts every day).
+var dayCountRun = 0;
+function updateDaysRequested() {
+  var startStr = document.getElementById('leave_start_date').value;
+  var endStr = document.getElementById('leave_end_date').value;
+  var leaveType = document.getElementById('leave_type').value;
+  var display = document.getElementById('days_requested');
+  var warning = document.getElementById('balance_warning');
+  var run = ++dayCountRun;
+  function plural(n) { return n === 1 ? ' day' : ' days'; }
+  function say(text, bad) { display.textContent = text; display.style.color = bad ? 'var(--danger)' : ''; }
+  function warn(text) { warning.textContent = text; warning.style.display = text ? 'block' : 'none'; }
+  warn('');
+  if (!startStr || !endStr) { say(''); return; }
+  if (endStr < startStr) { say('End date cannot be before start date.', true); return; }
+  if (document.getElementById('half_day').value) { say('0.5 day requested'); return; }
+  var url = dayCountUrl();
+  if (!url) { say('Choose the employee to count the days.'); return; }
+  say('Counting days...');
+  fetch(url + 'type=' + encodeURIComponent(leaveType) + '&start=' + startStr + '&end=' + endStr, {credentials: 'same-origin'})
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (d) {
+      if (run !== dayCountRun) return;
+      if (d.error || d.days === undefined) throw new Error('count');
+      if (!d.days) { say('No working days in these dates - choose working days.', true); return; }
+      if (!d.working_only) say(d.days + plural(d.days) + ' requested (every day in the range is counted)');
+      else if (d.days < d.calendar) say(d.days + ' working' + plural(d.days) + ' of leave, out of ' + d.calendar + ' calendar days - rest days, off days and public holidays are not counted');
+      else say(d.days + plural(d.days) + ' requested');
+      if (d.al_left !== undefined) {
+        if (d.days > d.al_left) warn('Not enough Annual Leave: only ' + d.al_left + plural(d.al_left) + ' left for ' + d.year + ', so this request will not be accepted.');
+      } else if (typeof LEAVE_BALANCES !== 'undefined' && LEAVE_BALANCES[leaveType] !== undefined && d.days > LEAVE_BALANCES[leaveType]) {
+        warn('Heads up: this is more than your remaining balance (' + LEAVE_BALANCES[leaveType] + plural(LEAVE_BALANCES[leaveType]) + '). You can still submit it - HR will review.');
+      }
+    })
+    .catch(function () { if (run === dayCountRun) say('The days will be worked out when you submit.'); });
+}
+</script>

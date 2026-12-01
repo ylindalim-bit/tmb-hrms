@@ -6903,6 +6903,7 @@ def leave_requests_pdf():
     ).fetchall()
     if allowed_ids is not None:
         rows = [r for r in rows if r["emp_id"] in allowed_ids]
+    rows = _with_trip_days(db, rows)
 
     styles = getSampleStyleSheet()
     small = ParagraphStyle("lsm", parent=styles["Normal"], fontSize=8, leading=9.5)
@@ -10321,7 +10322,7 @@ def portal_leave():
     unrecorded_used = 0.0
     home_leave_used = 0.0
     for t in db.execute("""SELECT * FROM business_trips WHERE emp_id=?""", (emp["emp_id"],)).fetchall():
-        days = (datetime.date.fromisoformat(t["end_date"]) - datetime.date.fromisoformat(t["start_date"])).days + 1
+        days = len(_trip_dates(db, emp["emp_id"], t["notice_type"], t["start_date"], t["end_date"]))
         _th = t["half_day"] if "half_day" in t.keys() and t["half_day"] in ("AM", "PM") else None
         if _th:
             days = 0.5
@@ -12524,6 +12525,8 @@ def leave_requests_admin():
         flt_emps = db.execute("SELECT emp_id, full_name FROM employees WHERE status='Active' ORDER BY emp_id").fetchall()
     flt_depts = [r[0] for r in db.execute("SELECT DISTINCT department FROM employees WHERE status='Active' AND department IS NOT NULL AND department!='' ORDER BY 1").fetchall()]
     flt_qs = {k: v for k, v in flt.items() if v}  # carried through Prev/Next/PDF links
+    pending = _with_trip_days(db, pending)
+    reviewed = _with_trip_days(db, reviewed)
     return render_template("leave_requests_admin.html", pending=pending, reviewed=reviewed,
                             year=year, month=month, documents_by_request=documents_by_request,
                             flt=flt, flt_qs=flt_qs, flt_emps=flt_emps, flt_depts=flt_depts, base_options=BASE_OPTIONS,
@@ -12860,6 +12863,27 @@ def _leave_working_dates(db, emp_id, start_date, end_date):
     return out
 
 
+def _trip_dates(db, emp_id, notice_type, start_date, end_date):
+    """The dates a whole-day Movement Notice counts and records: the paid types (Unrecorded Leave, Home Leave) take
+    working days only, like paid leave; Business Trip / Out-Duty / Training keep every calendar day."""
+    if notice_type in PAID_TRIP_NOTICE_TYPES:
+        return _leave_working_dates(db, emp_id, start_date, end_date)
+    start, end = datetime.date.fromisoformat(start_date), datetime.date.fromisoformat(end_date)
+    return [(start + datetime.timedelta(days=i)).isoformat() for i in range((end - start).days + 1)]
+
+
+def _with_trip_days(db, rows, type_key="type_label"):
+    """Rows for a list or report, with 'days' of each whole-day paid Movement Notice changed to its working days.
+    Leave requests and half days pass through untouched."""
+    out = []
+    for r in rows:
+        r = dict(r)
+        if r[type_key] in PAID_TRIP_NOTICE_TYPES and r["days"] != 0.5:
+            r["days"] = len(_leave_working_dates(db, r["emp_id"], r["start_date"], r["end_date"]))
+        out.append(r)
+    return out
+
+
 def _leave_day_count(db, emp_id, args):
     """What the application screen shows while dates are being picked - counted exactly as saving the request will."""
     leave_type, start, end = args.get("type", ""), args.get("start", ""), args.get("end", "")
@@ -13143,6 +13167,8 @@ def business_trips_admin():
            WHERE bt.status!='Pending' {scope_clause} ORDER BY bt.reviewed_at DESC LIMIT 50""",
         params,
     ).fetchall()
+    pending = _with_trip_days(db, pending, "notice_type")
+    reviewed = _with_trip_days(db, reviewed, "notice_type")
     return render_template("business_trips_admin.html", pending=pending, reviewed=reviewed,
                             trip_docs=_business_trip_extra_docs(db))
 
@@ -13267,8 +13293,12 @@ def review_business_trip(trip_id):
         # staff member. Both are recorded as Other Paid Leave (paid, not
         # deducted from AL/UL), same bucket as Maternity/Paternity and
         # Emergency Leave.
-        _sync_days_to_attendance_monthly(db, trip["emp_id"], trip["start_date"], trip["end_date"], "other_paid_leave")
-        _sync_days_to_attendance_daily(db, trip["emp_id"], trip["start_date"], trip["end_date"], "OTHER_PAID")
+        # Working days only - Rest / Off days and public holidays are not leave days.
+        dates = _trip_dates(db, trip["emp_id"], trip["notice_type"], trip["start_date"], trip["end_date"])
+        _sync_days_to_attendance_monthly(db, trip["emp_id"], trip["start_date"], trip["end_date"], "other_paid_leave",
+                                         dates=dates)
+        _sync_days_to_attendance_daily(db, trip["emp_id"], trip["start_date"], trip["end_date"], "OTHER_PAID",
+                                       dates=dates)
     db.commit()
     if decision == "Approved" and trip["notice_type"] == "Training":
         _training_from_notice(db, trip_id)
@@ -13369,8 +13399,9 @@ def hr_add_business_trip():
                  original_name, stored_name, now, reviewer, now, half_day, course_title, training_hours),
             )
             if notice_type in PAID_TRIP_NOTICE_TYPES:
-                _sync_days_to_attendance_monthly(db, emp_id, start_date, end_date, "other_paid_leave")
-                _sync_days_to_attendance_daily(db, emp_id, start_date, end_date, "OTHER_PAID")
+                dates = _trip_dates(db, emp_id, notice_type, start_date, end_date)
+                _sync_days_to_attendance_monthly(db, emp_id, start_date, end_date, "other_paid_leave", dates=dates)
+                _sync_days_to_attendance_daily(db, emp_id, start_date, end_date, "OTHER_PAID", dates=dates)
             db.commit()
             if notice_type == "Training":
                 _training_from_notice(db, new_trip.lastrowid)

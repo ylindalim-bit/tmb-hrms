@@ -44,6 +44,16 @@
   <h2 style="margin-top:0;">Pending ({{ pending|length }})
     <a class="no-print" href="{{ url_for('leave_requests_pdf', scope='pending', **flt_qs) }}" style="font-size:12px; font-weight:600; margin-left:10px;">Download PDF</a>
   </h2>
+  {% set ul_rows = pending|selectattr("source", "equalto", "trip")|selectattr("type_label", "equalto", "Unrecorded Leave")|list %}
+  {% if hr_role != "approver" and ul_rows|length > 1 %}
+  <form method="post" action="{{ url_for('business_trips_set_reason_all') }}" class="no-print" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px;"
+        onsubmit="return confirm('Change the reason of all {{ ul_rows|length }} pending Unrecorded Leave notices listed to: ' + this.reason.value + ' ?');">
+    {% for r in ul_rows %}<input type="hidden" name="trip_id" value="{{ r.id }}">{% endfor %}
+    <span style="font-size:13px;">Same reason for all {{ ul_rows|length }} Unrecorded Leave listed:</span>
+    <input type="text" name="reason" placeholder="e.g. Renew Visa" required maxlength="300" style="width:220px;">
+    <button class="btn secondary" type="submit" style="padding:4px 12px;">Apply to all</button>
+  </form>
+  {% endif %}
   <div class="table-wrap frozen-header">
   <table>
     <thead>
@@ -60,6 +70,11 @@
         <td class="text" style="white-space:normal; min-width:220px; max-width:380px; word-break:break-word;">{{ lr.reason or "" }}{% if lr.source == "leave" and hr_role != "approver" %}
           <form method="post" action="{{ url_for('leave_request_set_reason', request_id=lr.id) }}" class="no-print" style="display:block; margin-top:2px;"
                 onsubmit="var m = prompt('Reason for this leave:', this.reason.value); if (m === null) return false; this.reason.value = m; return true;">
+            <input type="hidden" name="reason" value="{{ lr.reason or '' }}">
+            <button type="submit" style="border:0; background:none; color:#1d4ed8; cursor:pointer; font-size:11px; padding:0;">{% if lr.reason %}edit reason{% else %}+ add reason{% endif %}</button>
+          </form>{% endif %}{% if lr.source == "trip" and lr.type_label != "Training" and hr_role != "approver" %}
+          <form method="post" action="{{ url_for('business_trip_set_reason', trip_id=lr.id) }}" class="no-print" style="display:block; margin-top:2px;"
+                onsubmit="var m = prompt('Reason:', this.reason.value); if (m === null) return false; this.reason.value = m; return true;">
             <input type="hidden" name="reason" value="{{ lr.reason or '' }}">
             <button type="submit" style="border:0; background:none; color:#1d4ed8; cursor:pointer; font-size:11px; padding:0;">{% if lr.reason %}edit reason{% else %}+ add reason{% endif %}</button>
           </form>{% endif %}</td>
@@ -156,6 +171,11 @@
         <td class="text" style="white-space:normal; min-width:220px; max-width:380px; word-break:break-word;">{{ lr.reason or "" }}{% if lr.source == "leave" and hr_role != "approver" %}
           <form method="post" action="{{ url_for('leave_request_set_reason', request_id=lr.id) }}" class="no-print" style="display:block; margin-top:2px;"
                 onsubmit="var m = prompt('Reason for this leave:', this.reason.value); if (m === null) return false; this.reason.value = m; return true;">
+            <input type="hidden" name="reason" value="{{ lr.reason or '' }}">
+            <button type="submit" style="border:0; background:none; color:#1d4ed8; cursor:pointer; font-size:11px; padding:0;">{% if lr.reason %}edit reason{% else %}+ add reason{% endif %}</button>
+          </form>{% endif %}{% if lr.source == "trip" and lr.type_label != "Training" and hr_role != "approver" %}
+          <form method="post" action="{{ url_for('business_trip_set_reason', trip_id=lr.id) }}" class="no-print" style="display:block; margin-top:2px;"
+                onsubmit="var m = prompt('Reason:', this.reason.value); if (m === null) return false; this.reason.value = m; return true;">
             <input type="hidden" name="reason" value="{{ lr.reason or '' }}">
             <button type="submit" style="border:0; background:none; color:#1d4ed8; cursor:pointer; font-size:11px; padding:0;">{% if lr.reason %}edit reason{% else %}+ add reason{% endif %}</button>
           </form>{% endif %}</td>

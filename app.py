@@ -12604,6 +12604,39 @@ def leave_request_set_reason(request_id):
     return redirect(request.referrer or url_for("leave_requests_admin"))
 
 
+@app.route("/business-trips/<int:trip_id>/reason", methods=["POST"])
+def business_trip_set_reason(trip_id):
+    """HR: add or change the reason (Purpose) on a Movement Notice, e.g. 'Renew Visa'. Only that text changes.
+    Training notices are left out - their Purpose carries the course title."""
+    if session.get("hr_role") == "approver":
+        abort(403)
+    db = get_db()
+    trip = db.execute("SELECT notice_type FROM business_trips WHERE id=?", (trip_id,)).fetchone()
+    if trip is None or trip["notice_type"] == "Training":
+        abort(404)
+    reason = (request.form.get("reason") or "").strip()[:300] or None
+    db.execute("UPDATE business_trips SET purpose=? WHERE id=?", (reason, trip_id))
+    db.commit()
+    return redirect(request.referrer or url_for("leave_requests_admin"))
+
+
+@app.route("/business-trips/reason-all", methods=["POST"])
+def business_trips_set_reason_all():
+    """HR: put the same reason on the pending Unrecorded Leave notices listed on screen (only the ids sent)."""
+    if session.get("hr_role") == "approver":
+        abort(403)
+    db = get_db()
+    reason = (request.form.get("reason") or "").strip()[:300]
+    ids = [int(x) for x in request.form.getlist("trip_id") if x.isdigit()]
+    if reason and ids:
+        marks = ",".join("?" * len(ids))
+        db.execute(
+            f"""UPDATE business_trips SET purpose=? WHERE id IN ({marks}) AND status='Pending'
+                AND notice_type='Unrecorded Leave'""", (reason, *ids))
+        db.commit()
+    return redirect(request.referrer or url_for("leave_requests_admin"))
+
+
 @app.route("/leave-requests/<int:request_id>/delete", methods=["POST"])
 def delete_leave_request(request_id):
     """HR-only: removes a leave request record entirely (e.g. test/bad

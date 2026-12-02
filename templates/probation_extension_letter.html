@@ -13,14 +13,14 @@
   .letterhead .sub { color: #444; font-size: 12px; margin-top: 2px; }
   .letterhead hr { border: none; border-top: 2px solid #111; margin-top: 14px; }
   .title { font-weight: bold; text-decoration: underline; margin: 0 0 18px; }
-  .subject { font-weight: bold; margin: 18px 0; }
-  p { margin: 0 0 14px; }
+  .subject { font-weight: bold; text-decoration: underline; margin: 0 0 16px; }
+  p { margin: 0 0 14px; text-wrap: pretty; }
   .head-line { margin: 0 0 12px; }
   .signature { margin-top: 20px; }
   .signature .sign-space { height: 70px; }
   .ack-section { margin-top: 34px; border-top: 1px solid #888; padding-top: 18px; }
   .ack-title { font-weight: bold; margin-bottom: 12px; }
-  .sign-line { border-bottom: 1px solid #111; width: 280px; height: 56px; margin-top: 8px; }
+  .sign-line { border-bottom: 1px solid #111; width: 280px; height: 70px; margin-top: 4px; }
   .toolbar { max-width: 760px; margin: 0 auto 16px; padding: 12px 20px; display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap;
              background: #f1f5f9; border-radius: 8px; font-family: -apple-system, Arial, sans-serif; }
   .toolbar button { background: #1d4ed8; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; }
@@ -31,7 +31,7 @@
     body { margin: 0 auto; font-size: 12px; line-height: 1.4; }
     .letterhead { margin-bottom: 14px; }
     p { margin-bottom: 9px; }
-    .subject { margin: 12px 0; }
+    .subject { margin: 0 0 10px; }
     .signature .sign-space { height: 55px; }
     .ack-section { margin-top: 22px; padding-top: 12px; }
     .signature, .ack-section { page-break-inside: avoid; }
@@ -64,12 +64,13 @@
 
 <div class="title">Letter of Probation Extension</div>
 
-<div class="head-line"><strong>To:</strong>&nbsp; {{ emp.full_name|title }}</div>
-<div class="head-line"><strong>From:</strong> Senior Advisor, Tianma Precision Sdn Bhd</div>
 <div class="head-line"><strong>Date:</strong> {{ letter_date.day }} {{ letter_date.strftime('%B %Y') }}</div>
-<div class="subject">Subject: Extension of Probationary Period</div>
+<div class="head-line"><strong>To:</strong>&nbsp; {{ emp.full_name|title }}</div>
+<div class="head-line"><strong>From:</strong> Tianma Precision Sdn Bhd</div>
 
-<p>{{ salutation }}</p>
+<p style="margin-top:18px;">{{ salutation }}</p>
+
+<div class="subject">Subject: Extension of Probationary Period</div>
 
 <p>
   This letter is to formally notify you that your probationary period{% if prev_end %}, which was due to end on
@@ -103,7 +104,7 @@
 <div class="ack-section">
   <div class="ack-title">Acknowledgment of Receipt:</div>
   <p>I, {{ emp.full_name|title }}, acknowledge receipt of this letter and understand the terms of my probation extension.</p>
-  <div><strong>Signature / Date</strong></div>
+  <div><strong>Signature</strong></div>
   <div class="sign-line"></div>
 </div>
 

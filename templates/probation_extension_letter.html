@@ -44,6 +44,7 @@
 <form class="toolbar" method="get">
   <input type="hidden" name="ext_id" value="{{ ext.id }}">
   <button type="button" onclick="window.print()">Print / Save as PDF</button>
+  <button type="button" onclick="downloadWord()" style="background:#0f766e;">Download Word (.docx)</button>
   <label>Letter Date <input type="date" name="letter_date" value="{{ letter_date.isoformat() }}"></label>
   <label>Was due to end on <input type="date" name="prev_end" value="{{ prev_end.isoformat() if prev_end else '' }}"></label>
   <label>Extended by (months) <input type="number" min="1" max="12" name="months" value="{{ months_typed or '' }}" placeholder="auto: {{ months or '' }}" style="width:90px;"></label>
@@ -53,6 +54,12 @@
   <label>Title <input type="text" name="signer_title" value="{{ signer_title }}" style="width:130px;"></label>
   <button type="submit">Update Letter</button>
 </form>
+<script>
+function downloadWord() {
+  var q = new URLSearchParams(new FormData(document.querySelector('.toolbar')));
+  location.href = "{{ url_for('probation_extension_letter_word', emp_id=emp.emp_id) }}?" + q.toString();
+}
+</script>
 
 <div class="letterhead">
   <div class="letterhead-row">
@@ -64,35 +71,17 @@
   <hr>
 </div>
 
-<div class="head-line"><strong>Date:</strong> {{ letter_date.day }} {{ letter_date.strftime('%B %Y') }}</div>
-<div class="head-line"><strong>To:</strong>&nbsp; {{ emp.full_name|title }}</div>
+<div class="head-line"><strong>Date:</strong> {{ date_text }}</div>
+<div class="head-line"><strong>To:</strong>&nbsp; {{ full_name }}</div>
 <div class="head-line"><strong>From:</strong> Tianma Precision Sdn Bhd</div>
 
 <p style="margin-top:18px;">{{ salutation }}</p>
 
 <div class="subject">Subject: Extension of Probationary Period</div>
 
-<p>
-  This letter is to formally notify you that your probationary period{% if prev_end %}, which was due to end on
-  {{ prev_end.day }} {{ prev_end.strftime('%B %Y') }},{% endif %} has been extended{% if months %} by an additional
-  <strong>{{ month_word }} ({{ months }}) month{{ 's' if months != 1 else '' }}</strong>{% endif %}.
-  Your new probation end date will be <strong>{% if new_end %}{{ new_end.day }} {{ new_end.strftime('%B %Y') }}{% else %}{{ ext.new_end_date }}{% endif %}</strong>.
-</p>
-
-<p>
-  This extension is given because {{ reason_text }}. During this extension, you are required to improve your work
-  performance to the standard expected of your position.
-</p>
-
-<p>
-  The purpose of this extension is to provide you with the opportunity to demonstrate consistent improvement in your
-  work performance. Please be advised that a failure to meet the required standards may result in the termination of
-  your employment.
-</p>
-
-<p>We hope to see the necessary improvements so that we may move forward with your permanent appointment.</p>
-
-<p>Please sign below to acknowledge that you have received and understood this extension.</p>
+{% for para in body %}
+<p>{% for text, bold in para %}{% if bold %}<strong>{{ text }}</strong>{% else %}{{ text }}{% endif %}{% endfor %}</p>
+{% endfor %}
 
 <p>Best regards,<br>Tianma Precision Sdn Bhd</p>
 
@@ -104,10 +93,10 @@
 
 <div class="ack-section">
   <div class="ack-title">Acknowledgment of Receipt:</div>
-  <p>I, {{ emp.full_name|title }}, acknowledge receipt of this letter and understand the terms of my probation extension.</p>
+  <p>I, {{ full_name }}, acknowledge receipt of this letter and understand the terms of my probation extension.</p>
   <div><strong>Signature</strong></div>
   <div class="sign-line"></div>
-  <div style="margin-top:4px;">{{ emp.full_name|title }}</div>
+  <div style="margin-top:4px;">{{ full_name }}</div>
 </div>
 
 </body>

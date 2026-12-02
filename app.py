@@ -1879,14 +1879,12 @@ _MONTH_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 
 EXTENSION_LETTER_DEFAULT_REASON = "your work performance has not yet met the satisfaction of the company"
 
 
-@app.route("/probation-extension-letter/<emp_id>")
-def probation_extension_letter(emp_id):
-    """Printable Letter of Probation Extension for one recorded extension (the latest unless ?ext_id= is given).
-    The wording that differs per person (months, reason, salutation, signer, date) can be changed on the page."""
-    db = get_db()
+def _extension_letter_context(db, emp_id):
+    """Everything the Letter of Probation Extension needs (page and Word file share this, so they always say the
+    same). Returns (context, None) or (None, (message, status))."""
     emp = db.execute("SELECT * FROM employees WHERE emp_id=?", (emp_id,)).fetchone()
     if emp is None:
-        return "Employee not found", 404
+        return None, ("Employee not found", 404)
     ext_id = request.args.get("ext_id", type=int)
     if ext_id:
         ext = db.execute("SELECT * FROM probation_extensions WHERE id=? AND emp_id=? AND COALESCE(reason,'')!='Initial'",
@@ -1895,13 +1893,17 @@ def probation_extension_letter(emp_id):
         ext = db.execute("""SELECT * FROM probation_extensions WHERE emp_id=? AND COALESCE(reason,'')!='Initial'
                             ORDER BY extended_at DESC, id DESC LIMIT 1""", (emp_id,)).fetchone()
     if ext is None:
-        return "No probation extension is recorded for this employee yet - use Extend Probation on the employee page first.", 404
+        return None, ("No probation extension is recorded for this employee yet - use Extend Probation on the "
+                      "employee page first.", 404)
 
     def as_date(text):
         try:
             return datetime.date.fromisoformat(text)
         except (TypeError, ValueError):
             return None
+
+    def long_date(d):
+        return f"{d.day} {d.strftime('%B %Y')}"
 
     # "Was due to end on" can be changed on the page (e.g. the very first probation end date when the extension
     # was recorded in two steps); the number of months is then worked out from it unless typed in.
@@ -1912,15 +1914,133 @@ def probation_extension_letter(emp_id):
     if months is None and prev_end and new_end and new_end > prev_end:
         months = max(1, round((new_end - prev_end).days / 30.44))
     letter_date = as_date(request.args.get("letter_date")) or datetime.date.today()
-    return render_template(
-        "probation_extension_letter.html", emp=emp, ext=ext, prev_end=prev_end, new_end=new_end,
-        months=months, months_typed=months_typed, month_word=_MONTH_WORDS.get(months, str(months)) if months else None,
-        letter_date=letter_date,
-        reason_text=(request.args.get("reason_text") or "").strip() or EXTENSION_LETTER_DEFAULT_REASON,
-        salutation=(request.args.get("salutation") or "").strip() or "Dear Sir/Madam,",
-        signer=(request.args.get("signer") or "").strip() or "Kee Kam Dick",
-        signer_title=(request.args["signer_title"].strip() if "signer_title" in request.args else "Senior Advisor"),
-    )
+    reason_text = (request.args.get("reason_text") or "").strip() or EXTENSION_LETTER_DEFAULT_REASON
+    first = "This letter is to formally notify you that your probationary period"
+    if prev_end:
+        first += f", which was due to end on {long_date(prev_end)},"
+    first += " has been extended"
+    first_parts = [(first, False)]
+    if months:
+        first_parts += [(" by an additional ", False),
+                        (f"{_MONTH_WORDS.get(months, months)} ({months}) month{'s' if months != 1 else ''}", True)]
+    first_parts += [(". Your new probation end date will be ", False),
+                    (long_date(new_end) if new_end else ext["new_end_date"], True), (".", False)]
+    body = [
+        first_parts,
+        [(f"This extension is given because {reason_text}. During this extension, you are required to improve your "
+          "work performance to the standard expected of your position.", False)],
+        [("The purpose of this extension is to provide you with the opportunity to demonstrate consistent improvement "
+          "in your work performance. Please be advised that a failure to meet the required standards may result in "
+          "the termination of your employment.", False)],
+        [("We hope to see the necessary improvements so that we may move forward with your permanent appointment.", False)],
+        [("Please sign below to acknowledge that you have received and understood this extension.", False)],
+    ]
+    return {
+        "emp": emp, "ext": ext, "prev_end": prev_end, "months": months, "months_typed": months_typed,
+        "letter_date": letter_date, "reason_text": reason_text, "body": body, "date_text": long_date(letter_date),
+        "full_name": (emp["full_name"] or "").title(),
+        "salutation": (request.args.get("salutation") or "").strip() or "Dear Sir/Madam,",
+        "signer": (request.args.get("signer") or "").strip() or "Kee Kam Dick",
+        "signer_title": (request.args["signer_title"].strip() if "signer_title" in request.args else "Senior Advisor"),
+    }, None
+
+
+@app.route("/probation-extension-letter/<emp_id>")
+def probation_extension_letter(emp_id):
+    """Printable Letter of Probation Extension for one recorded extension (the latest unless ?ext_id= is given).
+    The wording that differs per person (months, reason, salutation, signer, date) can be changed on the page."""
+    ctx, error = _extension_letter_context(get_db(), emp_id)
+    if error:
+        return error
+    return render_template("probation_extension_letter.html", **ctx)
+
+
+def _extension_letter_docx(ctx):
+    """The same letter as a Word file (A4, company letterhead picture on top)."""
+    import docx
+    from docx.enum.text import WD_BREAK
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from docx.shared import Cm, Pt
+
+    d = docx.Document()
+    sec = d.sections[0]
+    sec.page_width, sec.page_height = Cm(21), Cm(29.7)
+    sec.left_margin = sec.right_margin = Cm(2.2)
+    sec.top_margin, sec.bottom_margin = Cm(1.5), Cm(1.5)
+    normal = d.styles["Normal"]
+    normal.font.name, normal.font.size = "Arial", Pt(10)
+    normal.element.rPr.rFonts.set(qn("w:eastAsia"), "Arial")
+    normal.paragraph_format.space_before = Pt(0)
+    normal.paragraph_format.space_after = Pt(8)
+
+    def para(parts, after=None, before=None, align=None):
+        p = d.add_paragraph()
+        for text, bold in ([(parts, False)] if isinstance(parts, str) else parts):
+            run = p.add_run(text)
+            run.bold = bool(bold)
+        if after is not None:
+            p.paragraph_format.space_after = Pt(after)
+        if before is not None:
+            p.paragraph_format.space_before = Pt(before)
+        return p
+
+    def border(p, side):
+        pPr = p._p.get_or_add_pPr()
+        borders = OxmlElement("w:pBdr")
+        edge = OxmlElement(f"w:{side}")
+        for k, v in (("val", "single"), ("sz", "6"), ("space", "1"), ("color", "444444")):
+            edge.set(qn(f"w:{k}"), v)
+        borders.append(edge)
+        pPr.append(borders)
+
+    d.add_picture(os.path.join(os.path.dirname(os.path.abspath(__file__)), "letter_templates", "letterhead.png"),
+                  width=Cm(16.6))
+    d.paragraphs[0].paragraph_format.space_after = Pt(14)
+    para([("Date: ", True), (ctx["date_text"], False)])
+    para([("To: ", True), (ctx["full_name"], False)])
+    para([("From: ", True), ("Tianma Precision Sdn Bhd", False)], after=14)
+    para(ctx["salutation"])
+    p = para("Subject: Extension of Probationary Period", after=10)
+    p.runs[0].bold = True
+    p.runs[0].underline = True
+    for parts in ctx["body"]:
+        para(parts)
+    para("Best regards,", after=0)
+    para("Tianma Precision Sdn Bhd", after=0)
+    sign = para("", before=44, after=2)
+    border(sign, "bottom")
+    sign.paragraph_format.right_indent = Cm(8)
+    para(ctx["signer"], after=0)
+    if ctx["signer_title"]:
+        para(ctx["signer_title"], after=0)
+    rule = para("", before=14, after=8)
+    border(rule, "bottom")
+    p = para("Acknowledgment of Receipt:")
+    p.runs[0].bold = True
+    para(f"I, {ctx['full_name']}, acknowledge receipt of this letter and understand the terms of my probation extension.")
+    p = para("Signature", after=0)
+    p.runs[0].bold = True
+    line = para("", before=34, after=2)
+    border(line, "bottom")
+    line.paragraph_format.right_indent = Cm(8)
+    para(ctx["full_name"], after=0)
+    buf = io.BytesIO()
+    d.save(buf)
+    return buf.getvalue()
+
+
+@app.route("/probation-extension-letter/<emp_id>/word")
+def probation_extension_letter_word(emp_id):
+    """The Letter of Probation Extension as a Word file, with whatever is currently typed in the page's top bar."""
+    ctx, error = _extension_letter_context(get_db(), emp_id)
+    if error:
+        return error
+    short = re.split(r"\s+(?:BIN|BINTI|BT|B\.|A/L|A/P|ANAK)\s+", ctx["emp"]["full_name"] or emp_id, flags=re.I)[0]
+    short = re.sub(r"[^A-Za-z ]+", "", short).strip().title().replace(" ", "_") or emp_id
+    return send_file(io.BytesIO(_extension_letter_docx(ctx)), as_attachment=True,
+                     download_name=f"Probation_Extension_Letter_{emp_id}_{short}.docx",
+                     mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
 
 
 @app.route("/employees/<emp_id>/probation-extensions/<int:ext_id>/delete", methods=["POST"])

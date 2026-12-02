@@ -7308,7 +7308,14 @@ def set_pcb_override(year, month, emp_id):
     raw = request.form.get("pcb_override", "").strip()
     reason = request.form.get("pcb_override_reason", "").strip() or None
     override_value = float(raw) if raw else None
+    _apply_pcb_override(db, emp_id, year, month, override_value, reason)
+    db.commit()
+    return redirect(url_for("payroll_detail", year=year, month=month, emp_id=emp_id))
 
+
+def _apply_pcb_override(db, emp_id, year, month, override_value, reason):
+    """Stores (or clears, when override_value is None) the manual PCB for one
+    finalized employee/month and refreshes the saved figures. Caller commits."""
     db.execute(
         "UPDATE payroll_runs SET pcb_override=?, pcb_override_reason=? WHERE emp_id=? AND year=? AND month=?",
         (override_value, reason, emp_id, year, month),
@@ -7326,8 +7333,49 @@ def set_pcb_override(year, month, emp_id):
            ON CONFLICT(emp_id, year, month) DO UPDATE SET pcb_deducted=excluded.pcb_deducted""",
         (emp_id, year, month, result["gross_pay"], result["epf_employee"], result["pcb"]),
     )
-    db.commit()
-    return redirect(url_for("payroll_detail", year=year, month=month, emp_id=emp_id))
+    return result
+
+
+@app.route("/payroll/<int:year>/<int:month>/pcb-bulk", methods=["GET", "POST"])
+def pcb_bulk_override(year, month):
+    """One page to type in the PCB figures from the LHDN e-PCB calculator for
+    everyone who pays PCB this month (instead of opening each Payroll Detail)."""
+    db = get_db()
+    emps = employed_this_month(db, year, month)
+    results = [payroll_calc.get_payroll_result(db, r["emp_id"], year, month) for r in emps]
+    saved = {r["emp_id"] for r in db.execute(
+        "SELECT emp_id FROM payroll_runs WHERE year=? AND month=?", (year, month)).fetchall()}
+    rows = [r for r in results if (r["pcb"] or 0) > 0 or r["pcb_override"] is not None]
+    message = None
+    if request.method == "POST":
+        reason = request.form.get("pcb_override_reason", "").strip() or None
+        done, skipped, bad = [], [], []
+        for r in rows:
+            raw = request.form.get("pcb_" + r["emp_id"], "").strip()
+            if not raw:
+                continue
+            if r["emp_id"] not in saved:
+                skipped.append(r["emp_id"])
+                continue
+            try:
+                value = round(float(raw.replace(",", "")), 2)
+            except ValueError:
+                bad.append(r["emp_id"])
+                continue
+            if abs(value - float(r["pcb"] or 0)) < 0.005 and r["pcb_override"] is None:
+                continue  # already equal to the system figure - nothing to correct
+            _apply_pcb_override(db, r["emp_id"], year, month, value, reason)
+            done.append(r["emp_id"])
+        db.commit()
+        message = f"Saved {len(done)} PCB correction(s)" + (f": {', '.join(done)}" if done else "") + "."
+        if skipped:
+            message += f" Not saved yet (finalize the month first): {', '.join(skipped)}."
+        if bad:
+            message += f" Could not read the amount for: {', '.join(bad)}."
+        results = [payroll_calc.get_payroll_result(db, r["emp_id"], year, month) for r in emps]
+        rows = [r for r in results if (r["pcb"] or 0) > 0 or r["pcb_override"] is not None]
+    return render_template("payroll_pcb_bulk.html", rows=rows, year=year, month=month,
+                           saved=saved, message=message)
 
 
 @app.route("/payroll/<int:year>/<int:month>/<emp_id>/oversea-override", methods=["POST"])

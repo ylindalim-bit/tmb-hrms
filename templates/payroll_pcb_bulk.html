@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}PCB from LHDN {{ month_names[month] }} {{ year }} - TMB Payroll{% endblock %}
+{% block content %}
+<h1>PCB from LHDN e-PCB &mdash; {{ month_names[month] }} {{ year }}</h1>
+<p><a href="{{ url_for('run_payroll', year=year, month=month) }}">&laquo; Back to Run Payroll</a></p>
+<p style="color:var(--muted); max-width:760px;">
+  Type the "Potongan PCB Bulan {{ month_names[month]|upper }}" figure from each employee's LHDN e-PCB calculation slip.
+  Leave a box blank to keep the system figure. Each saved figure replaces the calculated PCB for this month only,
+  recalculates net pay, and is carried into next month's year-to-date PCB.
+</p>
+{% if message %}<div style="background:#ecfdf5; border:1px solid #6ee7b7; padding:10px 14px; border-radius:6px; margin:12px 0;">{{ message }}</div>{% endif %}
+<form method="post">
+  <div style="margin:12px 0;"><label>Reason (shown on each Payroll Detail)</label>
+    <input type="text" name="pcb_override_reason" value="LHDN e-PCB slip {{ '%02d'|format(month) }}/{{ year }}" style="width:320px;">
+  </div>
+  <table>
+    <thead><tr><th>Emp</th><th>Name</th><th style="text-align:right;">PCB now (RM)</th><th style="text-align:right;">LHDN PCB (RM)</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr>
+      <td>{{ r.emp_id }}</td>
+      <td>{{ r.full_name }}</td>
+      <td style="text-align:right;">{{ "%.2f"|format(r.pcb) }}</td>
+      <td style="text-align:right;"><input type="number" step="0.01" name="pcb_{{ r.emp_id }}" value="{{ '%.2f'|format(r.pcb_override) if r.pcb_override is not none else '' }}" style="width:120px; text-align:right;"{% if r.emp_id not in saved %} disabled{% endif %}></td>
+      <td>{% if r.emp_id not in saved %}<span style="color:#b45309;">Finalize month first</span>{% elif r.pcb_override is not none %}<span style="color:#b45309;">Manual: {{ r.pcb_override_reason or '' }}</span>{% else %}<span style="color:var(--muted);">System figure</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p><button class="btn" type="submit">Save PCB figures</button></p>
+</form>
+{% endblock %}

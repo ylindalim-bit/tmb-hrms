@@ -48,7 +48,8 @@
   <label>Extended by (months) <input type="number" min="1" max="12" name="months" value="{{ months or '' }}" style="width:80px;"></label>
   <label>Salutation <input type="text" name="salutation" value="{{ salutation }}" style="width:150px;"></label>
   <label>Reason (finishes &ldquo;given because &hellip;&rdquo;) <input type="text" name="reason_text" value="{{ reason_text }}" style="width:360px;"></label>
-  <label>Signed by <input type="text" name="signer" value="{{ signer }}" style="width:170px;"></label>
+  <label>Signed by <input type="text" name="signer" value="{{ signer }}" style="width:150px;"></label>
+  <label>Title <input type="text" name="signer_title" value="{{ signer_title }}" style="width:130px;"></label>
   <button type="submit">Update Letter</button>
 </form>
 
@@ -97,6 +98,7 @@
 <div class="signature">
   <div class="sign-space" style="border-bottom:1px solid #111; width:280px;"></div>
   <div style="margin-top:4px;">{{ signer }}</div>
+  {% if signer_title %}<div>{{ signer_title }}</div>{% endif %}
 </div>
 
 <div class="ack-section">

@@ -45,7 +45,8 @@
   <input type="hidden" name="ext_id" value="{{ ext.id }}">
   <button type="button" onclick="window.print()">Print / Save as PDF</button>
   <label>Letter Date <input type="date" name="letter_date" value="{{ letter_date.isoformat() }}"></label>
-  <label>Extended by (months) <input type="number" min="1" max="12" name="months" value="{{ months or '' }}" style="width:80px;"></label>
+  <label>Was due to end on <input type="date" name="prev_end" value="{{ prev_end.isoformat() if prev_end else '' }}"></label>
+  <label>Extended by (months) <input type="number" min="1" max="12" name="months" value="{{ months_typed or '' }}" placeholder="auto: {{ months or '' }}" style="width:90px;"></label>
   <label>Salutation <input type="text" name="salutation" value="{{ salutation }}" style="width:150px;"></label>
   <label>Reason (finishes &ldquo;given because &hellip;&rdquo;) <input type="text" name="reason_text" value="{{ reason_text }}" style="width:360px;"></label>
   <label>Signed by <input type="text" name="signer" value="{{ signer }}" style="width:150px;"></label>

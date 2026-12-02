@@ -1903,14 +1903,18 @@ def probation_extension_letter(emp_id):
         except (TypeError, ValueError):
             return None
 
-    prev_end, new_end = as_date(ext["previous_end_date"]), as_date(ext["new_end_date"])
-    months = request.args.get("months", type=int)
+    # "Was due to end on" can be changed on the page (e.g. the very first probation end date when the extension
+    # was recorded in two steps); the number of months is then worked out from it unless typed in.
+    prev_end = as_date(request.args.get("prev_end")) or as_date(ext["previous_end_date"])
+    new_end = as_date(ext["new_end_date"])
+    months_typed = request.args.get("months", type=int)
+    months = months_typed
     if months is None and prev_end and new_end and new_end > prev_end:
         months = max(1, round((new_end - prev_end).days / 30.44))
     letter_date = as_date(request.args.get("letter_date")) or datetime.date.today()
     return render_template(
         "probation_extension_letter.html", emp=emp, ext=ext, prev_end=prev_end, new_end=new_end,
-        months=months, month_word=_MONTH_WORDS.get(months, str(months)) if months else None,
+        months=months, months_typed=months_typed, month_word=_MONTH_WORDS.get(months, str(months)) if months else None,
         letter_date=letter_date,
         reason_text=(request.args.get("reason_text") or "").strip() or EXTENSION_LETTER_DEFAULT_REASON,
         salutation=(request.args.get("salutation") or "").strip() or "Dear Sir/Madam,",

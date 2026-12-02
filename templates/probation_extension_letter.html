@@ -62,8 +62,6 @@
   <hr>
 </div>
 
-<div class="title">Letter of Probation Extension</div>
-
 <div class="head-line"><strong>Date:</strong> {{ letter_date.day }} {{ letter_date.strftime('%B %Y') }}</div>
 <div class="head-line"><strong>To:</strong>&nbsp; {{ emp.full_name|title }}</div>
 <div class="head-line"><strong>From:</strong> Tianma Precision Sdn Bhd</div>
@@ -97,8 +95,8 @@
 <p>Best regards,<br>Tianma Precision Sdn Bhd</p>
 
 <div class="signature">
-  <div class="sign-space"></div>
-  <div>{{ signer }}</div>
+  <div class="sign-space" style="border-bottom:1px solid #111; width:280px;"></div>
+  <div style="margin-top:4px;">{{ signer }}</div>
 </div>
 
 <div class="ack-section">

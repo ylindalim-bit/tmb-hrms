@@ -1914,7 +1914,7 @@ def probation_extension_letter(emp_id):
         letter_date=letter_date,
         reason_text=(request.args.get("reason_text") or "").strip() or EXTENSION_LETTER_DEFAULT_REASON,
         salutation=(request.args.get("salutation") or "").strip() or "Dear Sir/Madam,",
-        signer=(request.args.get("signer") or "").strip() or "KD Kee, Senior Advisor",
+        signer=(request.args.get("signer") or "").strip() or "Kee Kam Dick",
     )
 
 

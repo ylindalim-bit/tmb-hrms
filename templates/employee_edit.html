@@ -299,6 +299,7 @@
     </div>
     <div class="form-actions">
       <button class="btn" type="submit">Extend Probation</button>
+      {% if extensions|selectattr("reason", "ne", "Initial")|list %}<a href="{{ url_for('probation_extension_letter', emp_id=emp.emp_id) }}" target="_blank" class="btn secondary" style="text-decoration:none;">Print Extension Letter</a>{% endif %}
     </div>
   </form>
 
@@ -310,7 +311,7 @@
   <form id="ext-delete-{{ ext.id }}" method="post" action="{{ url_for('delete_probation_extension', emp_id=emp.emp_id, ext_id=ext.id) }}" onsubmit="return confirm('Delete this probation extension record?');"></form>
   {% endfor %}
   <table>
-    <thead><tr><th class="text">Previous End Date</th><th class="text">New End Date</th><th class="text">Reason</th><th class="text">Extended On</th><th></th></tr></thead>
+    <thead><tr><th class="text">Previous End Date</th><th class="text">New End Date</th><th class="text">Reason</th><th class="text">Extended On</th><th></th><th></th></tr></thead>
     <tbody>
       {% for ext in extensions %}
       <tr>
@@ -318,6 +319,7 @@
         <td class="text">{{ ext.new_end_date }}</td>
         <td class="text">{{ ext.reason or "" }}</td>
         <td class="text">{{ ext.extended_at }}</td>
+        <td class="text">{% if ext.reason != "Initial" %}<a href="{{ url_for('probation_extension_letter', emp_id=emp.emp_id, ext_id=ext.id) }}" target="_blank" style="font-size:12px;">Print letter</a>{% endif %}</td>
         <td class="text"><button form="ext-delete-{{ ext.id }}" type="submit" class="btn secondary" style="padding:3px 8px; font-size:11px; color:var(--danger);">Delete</button></td>
       </tr>
       {% endfor %}

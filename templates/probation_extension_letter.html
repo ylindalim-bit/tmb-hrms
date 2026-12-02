@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Probation Extension Letter - {{ emp.emp_id }}</title>
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; max-width: 760px; margin: 40px auto; padding: 0 20px; color: #111; line-height: 1.55; font-size: 14px; }
+  .letterhead { text-align: center; margin-bottom: 26px; }
+  .letterhead-row { display: grid; grid-template-columns: 90px 1fr 90px; align-items: center; }
+  .letterhead .tmb-logo { grid-column: 1; justify-self: start; height: 36px; width: auto; display: block; }
+  .letterhead h1 { grid-column: 2; font-size: 19px; margin: 0; letter-spacing: 0.5px; }
+  .letterhead .reg-no { color: #333; font-size: 12px; margin-top: 4px; }
+  .letterhead .sub { color: #444; font-size: 12px; margin-top: 2px; }
+  .letterhead hr { border: none; border-top: 2px solid #111; margin-top: 14px; }
+  .title { font-weight: bold; text-decoration: underline; margin: 0 0 18px; }
+  .subject { font-weight: bold; margin: 18px 0; }
+  p { margin: 0 0 14px; }
+  .head-line { margin: 0 0 12px; }
+  .signature { margin-top: 20px; }
+  .signature .sign-space { height: 70px; }
+  .ack-section { margin-top: 34px; border-top: 1px solid #888; padding-top: 18px; }
+  .ack-title { font-weight: bold; margin-bottom: 12px; }
+  .sign-line { border-bottom: 1px solid #111; width: 280px; height: 56px; margin-top: 8px; }
+  .toolbar { max-width: 760px; margin: 0 auto 16px; padding: 12px 20px; display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap;
+             background: #f1f5f9; border-radius: 8px; font-family: -apple-system, Arial, sans-serif; }
+  .toolbar button { background: #1d4ed8; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+  .toolbar label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #444; font-weight: 600; }
+  .toolbar input { font-size: 13px; padding: 5px 6px; border: 1px solid #ccc; border-radius: 4px; }
+  @media print {
+    .toolbar { display: none; }
+    body { margin: 0 auto; font-size: 12px; line-height: 1.4; }
+    .letterhead { margin-bottom: 14px; }
+    p { margin-bottom: 9px; }
+    .subject { margin: 12px 0; }
+    .signature .sign-space { height: 55px; }
+    .ack-section { margin-top: 22px; padding-top: 12px; }
+    .signature, .ack-section { page-break-inside: avoid; }
+    @page { margin: 12mm; }
+  }
+</style>
+</head>
+<body>
+
+<form class="toolbar" method="get">
+  <input type="hidden" name="ext_id" value="{{ ext.id }}">
+  <button type="button" onclick="window.print()">Print / Save as PDF</button>
+  <label>Letter Date <input type="date" name="letter_date" value="{{ letter_date.isoformat() }}"></label>
+  <label>Extended by (months) <input type="number" min="1" max="12" name="months" value="{{ months or '' }}" style="width:80px;"></label>
+  <label>Salutation <input type="text" name="salutation" value="{{ salutation }}" style="width:150px;"></label>
+  <label>Reason (finishes &ldquo;given because &hellip;&rdquo;) <input type="text" name="reason_text" value="{{ reason_text }}" style="width:360px;"></label>
+  <label>Signed by <input type="text" name="signer" value="{{ signer }}" style="width:170px;"></label>
+  <button type="submit">Update Letter</button>
+</form>
+
+<div class="letterhead">
+  <div class="letterhead-row">
+    <img src="{{ url_for('static', filename='img/tmb_logo.jpg') }}" alt="TMB" class="tmb-logo">
+    <h1>TIANMA PRECISION SDN. BHD.</h1>
+  </div>
+  <div class="reg-no">202301036641 (1530564-X)</div>
+  <div class="sub">Plo 192, Jalan Bakau 5, Kawasan Perindustrian Tanjung Langsat, 81700 Pasir Gudang, Johor, Malaysia.</div>
+  <hr>
+</div>
+
+<div class="title">Letter of Probation Extension</div>
+
+<div class="head-line"><strong>To:</strong>&nbsp; {{ emp.full_name|title }}</div>
+<div class="head-line"><strong>From:</strong> Senior Advisor, Tianma Precision Sdn Bhd</div>
+<div class="head-line"><strong>Date:</strong> {{ letter_date.day }} {{ letter_date.strftime('%B %Y') }}</div>
+<div class="subject">Subject: Extension of Probationary Period</div>
+
+<p>{{ salutation }}</p>
+
+<p>
+  This letter is to formally notify you that your probationary period{% if prev_end %}, which was due to end on
+  {{ prev_end.day }} {{ prev_end.strftime('%B %Y') }},{% endif %} has been extended{% if months %} by an additional
+  <strong>{{ month_word }} ({{ months }}) month{{ 's' if months != 1 else '' }}</strong>{% endif %}.
+  Your new probation end date will be <strong>{% if new_end %}{{ new_end.day }} {{ new_end.strftime('%B %Y') }}{% else %}{{ ext.new_end_date }}{% endif %}</strong>.
+</p>
+
+<p>
+  This extension is given because {{ reason_text }}. During this extension, you are required to improve your work
+  performance to the standard expected of your position.
+</p>
+
+<p>
+  The purpose of this extension is to provide you with the opportunity to demonstrate consistent improvement in your
+  work performance. Please be advised that a failure to meet the required standards may result in the termination of
+  your employment.
+</p>
+
+<p>We hope to see the necessary improvements so that we may move forward with your permanent appointment.</p>
+
+<p>Please sign below to acknowledge that you have received and understood this extension.</p>
+
+<p>Best regards,</p>
+
+<div class="signature">
+  <div class="sign-space"></div>
+  <div>{{ signer }}</div>
+</div>
+
+<div class="ack-section">
+  <div class="ack-title">Acknowledgment of Receipt:</div>
+  <p>I, {{ emp.full_name|title }}, acknowledge receipt of this letter and understand the terms of my probation extension.</p>
+  <div><strong>Signature / Date</strong></div>
+  <div class="sign-line"></div>
+</div>
+
+</body>
+</html>

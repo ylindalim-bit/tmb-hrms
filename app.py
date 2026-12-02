@@ -1874,6 +1874,50 @@ def extend_probation(emp_id):
     return redirect(url_for("edit_employee", emp_id=emp_id))
 
 
+_MONTH_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight",
+                9: "nine", 10: "ten", 11: "eleven", 12: "twelve"}
+EXTENSION_LETTER_DEFAULT_REASON = "your work performance has not yet met the satisfaction of the company"
+
+
+@app.route("/probation-extension-letter/<emp_id>")
+def probation_extension_letter(emp_id):
+    """Printable Letter of Probation Extension for one recorded extension (the latest unless ?ext_id= is given).
+    The wording that differs per person (months, reason, salutation, signer, date) can be changed on the page."""
+    db = get_db()
+    emp = db.execute("SELECT * FROM employees WHERE emp_id=?", (emp_id,)).fetchone()
+    if emp is None:
+        return "Employee not found", 404
+    ext_id = request.args.get("ext_id", type=int)
+    if ext_id:
+        ext = db.execute("SELECT * FROM probation_extensions WHERE id=? AND emp_id=? AND COALESCE(reason,'')!='Initial'",
+                         (ext_id, emp_id)).fetchone()
+    else:   # the 'Initial' row is only the first probation end date being recorded, not an extension
+        ext = db.execute("""SELECT * FROM probation_extensions WHERE emp_id=? AND COALESCE(reason,'')!='Initial'
+                            ORDER BY extended_at DESC, id DESC LIMIT 1""", (emp_id,)).fetchone()
+    if ext is None:
+        return "No probation extension is recorded for this employee yet - use Extend Probation on the employee page first.", 404
+
+    def as_date(text):
+        try:
+            return datetime.date.fromisoformat(text)
+        except (TypeError, ValueError):
+            return None
+
+    prev_end, new_end = as_date(ext["previous_end_date"]), as_date(ext["new_end_date"])
+    months = request.args.get("months", type=int)
+    if months is None and prev_end and new_end and new_end > prev_end:
+        months = max(1, round((new_end - prev_end).days / 30.44))
+    letter_date = as_date(request.args.get("letter_date")) or datetime.date.today()
+    return render_template(
+        "probation_extension_letter.html", emp=emp, ext=ext, prev_end=prev_end, new_end=new_end,
+        months=months, month_word=_MONTH_WORDS.get(months, str(months)) if months else None,
+        letter_date=letter_date,
+        reason_text=(request.args.get("reason_text") or "").strip() or EXTENSION_LETTER_DEFAULT_REASON,
+        salutation=(request.args.get("salutation") or "").strip() or "Dear Sir/Madam,",
+        signer=(request.args.get("signer") or "").strip() or "KD Kee, Senior Advisor",
+    )
+
+
 @app.route("/employees/<emp_id>/probation-extensions/<int:ext_id>/delete", methods=["POST"])
 def delete_probation_extension(emp_id, ext_id):
     db = get_db()

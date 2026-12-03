@@ -170,6 +170,7 @@ WAGE_BASE_INCLUSION = {
     "SKBBK": set(WAGE_BASE_COMPONENTS),
     "EIS": set(WAGE_BASE_COMPONENTS),
     "PCB": set(WAGE_BASE_COMPONENTS),
+    "HRD": set(WAGE_BASE_COMPONENTS),   # 1% HRD levy is charged on the full gross pay
 }
 
 
@@ -201,8 +202,9 @@ def _add_wage_base_composition_block(ws, start_row, results):
     gross_pay_total = round(
         sum((r.get("gross_pay") or 0) - (r.get("other_deduction") or 0) for r in results), 2
     )
+    hrd_base_total = round(sum((r.get("gross_pay") or 0) for r in results), 2)
     amounts = {"EPF": epf_wage_base_total, "SOCSO": gross_pay_total, "SKBBK": gross_pay_total,
-               "EIS": gross_pay_total, "PCB": gross_pay_total}
+               "EIS": gross_pay_total, "PCB": gross_pay_total, "HRD": hrd_base_total}
 
     title_row = start_row
     ws.cell(row=title_row, column=1, value="Wage Base for Statutory Calculations").font = Font(bold=True)
@@ -217,7 +219,7 @@ def _add_wage_base_composition_block(ws, start_row, results):
     ws.cell(row=header_row, column=amount_col, value="Amount (RM)").font = Font(bold=True)
 
     r_idx = header_row + 1
-    for label in ("EPF", "SOCSO", "SKBBK", "EIS", "PCB"):
+    for label in ("EPF", "SOCSO", "SKBBK", "EIS", "PCB", "HRD"):
         ws.cell(row=r_idx, column=1, value=label).font = Font(color="1D4ED8")
         included = WAGE_BASE_INCLUSION[label]
         for col_idx, comp in enumerate(WAGE_BASE_COMPONENTS, start=2):
@@ -240,7 +242,7 @@ def _add_wage_base_composition_block(ws, start_row, results):
             cell.border = Border(top=top, bottom=bottom, left=left, right=right)
 
     ws.cell(row=box_last_row + 1, column=1).value = (
-        "EPF wage base excludes OT and Transport Allowance; SOCSO/SKBBK/EIS/PCB use the full gross pay."
+        "EPF wage base excludes OT and Transport Allowance; SOCSO/SKBBK/EIS/PCB/HRD use the full gross pay."
     )
     ws.cell(row=box_last_row + 1, column=1).font = Font(italic=True, size=9, color="6B7280")
 

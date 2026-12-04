@@ -5171,6 +5171,7 @@ def run_payroll(year, month):
                    "skbbk_employee", "hrd_levy_employer", "other_deduction",
                    "total_deductions", "net_pay"]
     }
+    totals["hrd_levy_employer"] = _hrd_levy_payable(db, results)   # same as the HRD Corp e-Slip
     base_counts = {b: 0 for b in BASE_OPTIONS}
     for r in results:
         b = base_by_emp.get(r["emp_id"])
@@ -5455,6 +5456,8 @@ def _payroll_summary_data(db, year, month):
             d[k] = round(d[k] + (vals[k] or 0), 2)
             grand[k] = round(grand[k] + (vals[k] or 0), 2)
     totals.update(grand)   # same figures as the TOTAL row of the full payroll Excel
+    # HRD total = the e-Slip figure (rate x total wages, rounded once).
+    totals["hrd_levy_employer"] = _hrd_levy_payable(db, paid_results)
     totals["by_department"] = sorted(
         by_department.values(), key=lambda d: (d["name"] == "NO DEPARTMENT SET", d["name"]))
     return results, totals

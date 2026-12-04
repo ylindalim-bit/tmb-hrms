@@ -66,6 +66,18 @@ def _hrd_levy_payable(db, rows):
     return round(sum((r["gross_pay"] or 0) for r in rows if (r["hrd_levy_employer"] or 0) > 0) * rate + 1e-9, 2)
 
 
+def _hrd_rounding_note(rows, payable):
+    """One-line explanation when the per-person HRD levies (each rounded) add up
+    to a few sen more/less than what HRD Corp's e-Slip charges (1% of the total
+    wages, rounded once). Returns None when they agree."""
+    per_person = round(sum((r["hrd_levy_employer"] or 0) for r in rows), 2)
+    if abs(per_person - payable) < 0.005:
+        return None
+    return (f"Total levy = HRD rate x total wages, rounded once (same as the HRD Corp e-Slip): RM{payable:,.2f}. "
+            f"The individual levies above, each rounded, add up to RM{per_person:,.2f} - a rounding difference of "
+            f"RM{abs(per_person - payable):,.2f}.")
+
+
 def _add_headcount_block(ws, start_row, totals, employee_count, paid_count=None):
     """Head count + statutory contribution (Employee/Employer/Total) summary
     box, written starting at start_row in columns A-E. Shared by both
@@ -5339,7 +5351,7 @@ def payroll_export(year, month):
         "socso_employee": totals["socso_employee"], "socso_employer": totals["socso_employer"],
         "eis_employee": totals["eis_employee"], "eis_employer": totals["eis_employer"],
         "pcb": totals["pcb"], "skbbk_employee": totals["skbbk_employee"],
-        "hrd_levy_employer": totals["hrd_levy_employer"], "unpaid_deduction": totals["unpaid_deduction"],
+        "hrd_levy_employer": _hrd_levy_payable(db, paid_results), "unpaid_deduction": totals["unpaid_deduction"],
         "other_deduction": totals["other_deduction"],
         "total_deduction": round(totals["total_deductions"] + totals["unpaid_deduction"], 2),
         "net_pay": totals["net_pay"], "ic_passport_no": "", "bank_name": "", "bank_account_no": "",
@@ -5534,9 +5546,10 @@ def payroll_summary_export(year, month):
     for d in totals["by_department"]:
         write_values(row_idx, f"{d['name']} ({d['count']})", d)
         row_idx += 1
-    write_values(row_idx, f"TOTAL ({len(paid_results)} employees)", totals, bold=True)
-
     totals["hrd_levy_payable"] = _hrd_levy_payable(db, paid_results)
+    write_values(row_idx, f"TOTAL ({len(paid_results)} employees)",
+                 dict(totals, hrd_levy_employer=totals["hrd_levy_payable"]), bold=True)
+
     last_row = _add_headcount_block(ws, row_idx + 2, totals, len(results), len(paid_results))
     last_row = _add_wage_base_composition_block(ws, last_row + 2, results)
     notes_last_row = _add_zero_pay_notes(ws, last_row + 2, _zero_pay_notes(results))
@@ -6572,7 +6585,8 @@ def payroll_statutory_report(year, month):
     red = Font(bold=True, color="B91C1C")
     money = "#,##0.00"
 
-    def make_sheet(title, headline, headers, data_rows, total_cols, widths, flag_col=None, first=False):
+    def make_sheet(title, headline, headers, data_rows, total_cols, widths, flag_col=None, first=False,
+                   total_override=None, note_text=None):
         ws = wb.active if first else wb.create_sheet()
         ws.title = title
         ws.cell(row=1, column=1, value="TIANMA PRECISION SDN BHD").font = Font(bold=True, size=14)
@@ -6596,6 +6610,9 @@ def payroll_statutory_report(year, month):
                     c.font = red
             ri += 1
         ws.cell(row=ri + 1, column=1, value=f"TOTAL ({len(data_rows)} employees)").font = Font(bold=True)
+        sums.update(total_override or {})
+        if note_text:
+            ws.cell(row=ri + 3, column=1, value=note_text).font = Font(italic=True, size=9, color="595959")
         for ci, tot in sums.items():
             c = ws.cell(row=ri + 1, column=ci, value=round(tot, 2))
             c.font = Font(bold=True)
@@ -6644,10 +6661,12 @@ def payroll_statutory_report(year, month):
         [4, 5], [16, 17, 44, 16, 15], flag_col=1)
 
     hrd_rows = [r for r in rows if (r["hrd_levy_employer"] or 0) > 0]
+    hrd_payable = _hrd_levy_payable(db, hrd_rows)
     hrd_tot = make_sheet("HRD Corp", "HRD Corp Levy (employer only)",
         ["IC No.", "Name", "Monthly Wages (RM)", "Levy (RM)"],
         [[ic_of(r), r["full_name"], r["gross_pay"] or 0, r["hrd_levy_employer"] or 0] for r in hrd_rows],
-        [3, 4], [17, 44, 18, 15])
+        [3, 4], [17, 44, 18, 15], total_override={4: hrd_payable},
+        note_text=_hrd_rounding_note(hrd_rows, hrd_payable))
 
     # ---- Summary sheet ----
     ws = summary
@@ -6762,7 +6781,7 @@ def payroll_statutory_report_pdf(year, month):
 
     name_style = ParagraphStyle("nm2", parent=small, fontSize=8, leading=9.5)
 
-    def body_table(headers, data_rows, money_cols, widths, flag_col=None):
+    def body_table(headers, data_rows, money_cols, widths, flag_col=None, total_override=None):
         """money_cols: indexes (0-based) of numeric columns - totalled in the last row."""
         data = [headers]
         sums = {c: 0.0 for c in money_cols}
@@ -6782,6 +6801,7 @@ def payroll_statutory_report_pdf(year, month):
                     line.append(str(v if v is not None else ""))
             data.append(line)
         total_line = [f"TOTAL ({len(data_rows)} employees)"] + [""] * (len(headers) - 1)
+        sums.update(total_override or {})
         for c, tot in sums.items():
             total_line[c] = m(tot)
         data.append(total_line)
@@ -6850,10 +6870,14 @@ def payroll_statutory_report_pdf(year, month):
         ["Tax Ref. No.", "IC No.", "Name", "Gross Pay (RM)", "PCB (RM)"],
         [[(r["tax_no"] or "").strip() or None, ic_of(r), r["full_name"], r["gross_pay"] or 0, r["pcb"] or 0] for r in pcb_rows],
         {3, 4}, [3.8, 4.0, 10.2, 4.2, 3.6], flag_col=0)]
+    hrd_payable = _hrd_levy_payable(db, hrd_rows)
     story += [PageBreak()] + heading("HRD Corp Levy (employer only)") + [body_table(
         ["IC No.", "Name", "Monthly Wages (RM)", "Levy (RM)"],
         [[ic_of(r), r["full_name"], r["gross_pay"] or 0, r["hrd_levy_employer"] or 0] for r in hrd_rows],
-        {2, 3}, [4.0, 11.4, 5.0, 4.0])]
+        {2, 3}, [4.0, 11.4, 5.0, 4.0], total_override={3: hrd_payable})]
+    hrd_note = _hrd_rounding_note(hrd_rows, hrd_payable)
+    if hrd_note:
+        story += [Spacer(1, 6), Paragraph(xml_escape(hrd_note), note)]
 
     buf = io.BytesIO()
     SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=1.5 * cm, rightMargin=1.5 * cm, topMargin=1.2 * cm,

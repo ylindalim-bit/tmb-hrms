@@ -169,9 +169,18 @@ def _add_headcount_block(ws, start_row, totals, employee_count, paid_count=None)
     _total(9, perkeso_first_row, perkeso_last_row, round(perkeso_total, 2))
 
     r_idx += 1  # blank row between groups
+    other_total = 0
     for label, eyee, eyer in other_rows:
-        _write_row(r_idx, label, eyee, eyer)
+        other_total += _write_row(r_idx, label, eyee, eyer)
         r_idx += 1
+
+    # TOTAL of the Total column: net pay + every statutory payment = all money paid out for the month.
+    grand = round((totals.get("net_pay") or 0) + perkeso_total + other_total, 2)
+    ws.cell(row=r_idx, column=1, value="TOTAL").font = Font(bold=True)
+    gcell = ws.cell(row=r_idx, column=5, value=grand)
+    gcell.number_format = "#,##0.00"
+    gcell.font = Font(bold=True)
+    r_idx += 1
 
     box_last_row = r_idx - 1
     box_last_col = 5
@@ -183,6 +192,7 @@ def _add_headcount_block(ws, start_row, totals, employee_count, paid_count=None)
             left = thin if cell.column == 1 else None
             right = thin if cell.column == box_last_col else None
             cell.border = Border(top=top, bottom=bottom, left=left, right=right)
+    ws.cell(row=box_last_row, column=5).border = Border(top=Side(style="thin"), bottom=Side(style="double"), right=thin)
 
     return box_last_row
 

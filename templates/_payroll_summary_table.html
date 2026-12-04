@@ -57,6 +57,8 @@
   <tr><td class="lbl">EPF</td><td class="num">{{ "%.2f"|format(totals.epf_employee) }}</td><td class="num">{{ "%.2f"|format(totals.epf_employer) }}</td><td class="num">{{ "%.2f"|format(totals.epf_employee + totals.epf_employer) }}</td></tr>
   <tr><td class="lbl">PCB</td><td class="num">{{ "%.2f"|format(totals.pcb) }}</td><td class="num">0.00</td><td class="num">{{ "%.2f"|format(totals.pcb) }}</td></tr>
   <tr><td class="lbl">HRDCORP</td><td class="num">0.00</td><td class="num">{{ "%.2f"|format(totals.hrd_levy_employer) }}</td><td class="num">{{ "%.2f"|format(totals.hrd_levy_employer) }}</td></tr>
+  {% set box_total = totals.net_pay + totals.socso_employee + totals.socso_employer + totals.skbbk_employee + totals.eis_employee + totals.eis_employer + totals.epf_employee + totals.epf_employer + totals.pcb + totals.hrd_levy_employer %}
+  <tr><td class="lbl"><strong>TOTAL</strong></td><td></td><td></td><td class="num" style="border-top:1px solid #333 !important; border-bottom:3px double #333 !important;"><strong>{{ "%.2f"|format(box_total) }}</strong></td></tr>
 </table>
 {% if zero_pay_notes %}
 <div style="background:#fef3c7; color:#92400e; padding:10px 14px; border-radius:6px; font-size:13px; margin-top:8px;">

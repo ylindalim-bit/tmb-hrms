@@ -402,6 +402,15 @@ def calculate_payroll(conn: sqlite3.Connection, emp_id: str, year: int, month: i
         variable_allowance_flag = adj["variable_allowance_flag"] if adj else "N"
     other_deduction = (adj["other_deduction"] if adj else 0.0) or 0.0
     other_deduction_desc = (adj["other_deduction_desc"] if adj else "") or ""
+    # Salary advance paid earlier and recovered from this month's pay. Unlike Other
+    # Deduction it is NOT taken off any statutory wage base (EPF/SOCSO/EIS/PCB/HRD):
+    # the advance was part of the salary, only paid early - it just reduces net pay.
+    try:
+        advance_deduction = conn.execute(
+            "SELECT COALESCE(SUM(amount), 0) FROM salary_advances WHERE emp_id=? AND deduct_year=? AND deduct_month=?",
+            (emp_id, year, month)).fetchone()[0] or 0.0
+    except sqlite3.OperationalError:   # table not created yet (older database copy)
+        advance_deduction = 0.0
 
     att = conn.execute(
         "SELECT * FROM attendance_monthly WHERE emp_id=? AND year=? AND month=?",
@@ -649,7 +658,8 @@ def calculate_payroll(conn: sqlite3.Connection, emp_id: str, year: int, month: i
     if pcb_override is not None:
         pcb = pcb_override
 
-    total_deductions = epf_employee + socso_employee + eis_employee + pcb + skbbk_employee + other_deduction
+    total_deductions = (epf_employee + socso_employee + eis_employee + pcb + skbbk_employee + other_deduction
+                        + advance_deduction)
     net_pay = gross_pay - total_deductions
 
     return {
@@ -698,6 +708,7 @@ def calculate_payroll(conn: sqlite3.Connection, emp_id: str, year: int, month: i
         "hrd_levy_employer": round(hrd_levy, 2),
         "other_deduction": round(other_deduction, 2),
         "other_deduction_desc": other_deduction_desc,
+        "advance_deduction": round(advance_deduction, 2),
         "total_deductions": round(total_deductions, 2),
         "net_pay": round(net_pay, 2),
         # ---- Breakdown detail (for the Calculation Detail view) ----

@@ -372,6 +372,14 @@ try:
         _pr_cols = [_r[1] for _r in _ensure_conn.execute("PRAGMA table_info(payroll_runs)").fetchall()]
         if _pr_cols and _col not in _pr_cols:
             _ensure_conn.execute(f"ALTER TABLE payroll_runs ADD COLUMN {_col} {_decl}")
+    # Salary advances: paid to the employee ahead of payroll, recovered in full from one month's net pay.
+    _ensure_conn.execute("""CREATE TABLE IF NOT EXISTS salary_advances (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, emp_id TEXT NOT NULL, amount REAL NOT NULL,
+        paid_date TEXT, deduct_year INTEGER NOT NULL, deduct_month INTEGER NOT NULL, note TEXT,
+        recorded_by TEXT, recorded_at TEXT)""")
+    _pr_cols = [_r[1] for _r in _ensure_conn.execute("PRAGMA table_info(payroll_runs)").fetchall()]
+    if _pr_cols and "advance_deduction" not in _pr_cols:
+        _ensure_conn.execute("ALTER TABLE payroll_runs ADD COLUMN advance_deduction REAL DEFAULT 0")
     _ensure_conn.execute("""CREATE TABLE IF NOT EXISTS payroll_reopen (
         year INTEGER NOT NULL, month INTEGER NOT NULL, reopened_by TEXT, reopened_at TEXT,
         PRIMARY KEY (year, month))""")
@@ -5185,6 +5193,7 @@ def run_payroll(year, month):
                    "skbbk_employee", "hrd_levy_employer", "other_deduction",
                    "total_deductions", "net_pay"]
     }
+    totals["advance_deduction"] = round(sum((r["advance_deduction"] or 0) for r in results), 2)
     totals["hrd_levy_employer"] = _hrd_levy_payable(db, results)   # same as the HRD Corp e-Slip
     base_counts = {b: 0 for b in BASE_OPTIONS}
     for r in results:
@@ -5213,7 +5222,7 @@ PAYROLL_EXPORT_COLUMNS = [
     ("EIS (EE)", "eis_employee"), ("SKBBK", "skbbk_employee"), ("PCB", "pcb"),
     ("EPF (Er)", "epf_employer"), ("SOCSO (Er)", "socso_employer"),
     ("EIS (Er)", "eis_employer"), ("HRD Levy", "hrd_levy_employer"),
-    ("UL Deduction", "unpaid_deduction"), ("Other Ded.", "other_deduction"),
+    ("UL Deduction", "unpaid_deduction"), ("Other Ded.", "other_deduction"), ("Salary Advance", "advance_deduction"),
     ("Total Ded.", "total_deduction"), ("NET PAY", "net_pay"), ("I/C", "ic_passport_no"),
     ("Bank", "bank_name"), ("Acct No.", "bank_account_no"),
     ("SOCSO Base", "socso_base"), ("EPF Base", "epf_base"), ("PCB Base", "pcb_base"),
@@ -5247,6 +5256,7 @@ def _summary_row_values(r):
         "epf_employer": r["epf_employer"], "socso_employer": r["socso_employer"],
         "eis_employer": r["eis_employer"], "hrd_levy_employer": r["hrd_levy_employer"],
         "unpaid_deduction": r["unpaid_deduction"] or 0, "other_deduction": other,
+        "advance_deduction": r["advance_deduction"] or 0,
         "total_deduction": round(r["total_deductions"] + (r["unpaid_deduction"] or 0), 2),
         "net_pay": r["net_pay"], "socso_base": socso_base,
         "epf_base": round((r["gross_pay"] or 0) - (r["ot_pay"] or 0) - (r["transport_allowance"] or 0) - other, 2),
@@ -5296,7 +5306,7 @@ def payroll_export(year, month):
     money_cols = {"Basic", "Fixed Allow.", "Total OT", "Transport", "Meal", "CEWI",
                   "Gross", "EPF (EE)", "EPF (Er)", "SOCSO (EE)", "SOCSO (Er)", "EIS (EE)",
                   "EIS (Er)", "PCB", "SKBBK", "HRD Levy", "UL Deduction", "Other Ded.",
-                  "Total Ded.", "NET PAY", "SOCSO Base", "EPF Base", "PCB Base", "PCB Basic", "PCB Allow.", "HRD Base"}
+                  "Salary Advance", "Total Ded.", "NET PAY", "SOCSO Base", "EPF Base", "PCB Base", "PCB Basic", "PCB Allow.", "HRD Base"}
 
     # Staff with RM0 net pay (e.g. a whole month of unpaid leave) are listed
     # directly UNDER the TOTAL row and are not part of it; everyone else keeps
@@ -5325,6 +5335,7 @@ def payroll_export(year, month):
             "eis_employee": r["eis_employee"], "eis_employer": r["eis_employer"], "pcb": r["pcb"],
             "skbbk_employee": r["skbbk_employee"], "hrd_levy_employer": r["hrd_levy_employer"],
             "unpaid_deduction": r["unpaid_deduction"] or 0, "other_deduction": r["other_deduction"],
+            "advance_deduction": r["advance_deduction"] or 0,
             "total_deduction": round(r["total_deductions"] + (r["unpaid_deduction"] or 0), 2),
             "net_pay": r["net_pay"],
             "socso_base": socso_base, "epf_base": epf_base, "pcb_base": socso_base,
@@ -5353,6 +5364,7 @@ def payroll_export(year, month):
                    "eis_employee", "eis_employer", "pcb", "skbbk_employee", "hrd_levy_employer",
                    "unpaid_deduction", "other_deduction", "total_deductions", "net_pay"]
     }
+    totals["advance_deduction"] = round(sum((r["advance_deduction"] or 0) for r in paid_results), 2)
     total_row = {
         "emp_id": "TOTAL", "full_name": "", "base": "",
         "basic": round(totals["basic_salary"] + totals["unpaid_deduction"], 2),
@@ -5367,7 +5379,7 @@ def payroll_export(year, month):
         "eis_employee": totals["eis_employee"], "eis_employer": totals["eis_employer"],
         "pcb": totals["pcb"], "skbbk_employee": totals["skbbk_employee"],
         "hrd_levy_employer": _hrd_levy_payable(db, paid_results), "unpaid_deduction": totals["unpaid_deduction"],
-        "other_deduction": totals["other_deduction"],
+        "other_deduction": totals["other_deduction"], "advance_deduction": totals["advance_deduction"],
         "total_deduction": round(totals["total_deductions"] + totals["unpaid_deduction"], 2),
         "net_pay": totals["net_pay"], "ic_passport_no": "", "bank_name": "", "bank_account_no": "",
         "socso_base": round(totals["gross_pay"] - totals["other_deduction"], 2),
@@ -5602,8 +5614,8 @@ def _save_finalized_payroll(db, emp_id, year, month, now):
             meal_allowance, cewi_allowance, gross_pay, epf_employee, additional_epf_employee,
             epf_employer, socso_employee, socso_employer, eis_employee, eis_employer, pcb,
             skbbk_employee, hrd_levy_employer, other_deduction, other_deduction_desc,
-            total_deductions, net_pay, finalized_at
-        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            total_deductions, net_pay, finalized_at, advance_deduction
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(emp_id, year, month) DO UPDATE SET
             basic_salary=excluded.basic_salary, fixed_allowance=excluded.fixed_allowance,
             variable_allowance=excluded.variable_allowance,
@@ -5625,7 +5637,8 @@ def _save_finalized_payroll(db, emp_id, year, month, now):
             eis_employer=excluded.eis_employer, skbbk_employee=excluded.skbbk_employee,
             hrd_levy_employer=excluded.hrd_levy_employer,
             other_deduction=excluded.other_deduction, other_deduction_desc=excluded.other_deduction_desc,
-            total_deductions=excluded.total_deductions, finalized_at=excluded.finalized_at""",
+            total_deductions=excluded.total_deductions, finalized_at=excluded.finalized_at,
+            advance_deduction=excluded.advance_deduction""",
         (
             result["emp_id"], year, month, result["basic_salary"], result["fixed_allowance"],
             result["variable_allowance"], result["working_days_in_month"],
@@ -5640,7 +5653,7 @@ def _save_finalized_payroll(db, emp_id, year, month, now):
             result["socso_employee"], result["socso_employer"], result["eis_employee"],
             result["eis_employer"], result["pcb"], result["skbbk_employee"],
             result["hrd_levy_employer"], result["other_deduction"], result["other_deduction_desc"],
-            result["total_deductions"], result["net_pay"], now,
+            result["total_deductions"], result["net_pay"], now, result["advance_deduction"],
         ),
     )
     db.execute(
@@ -7377,6 +7390,70 @@ def _apply_pcb_override(db, emp_id, year, month, override_value, reason):
         (emp_id, year, month, result["gross_pay"], result["epf_employee"], result["pcb"]),
     )
     return result
+
+
+def _payroll_month_locked(db, year, month):
+    """True once a month has been finalized and not reopened."""
+    saved = db.execute("SELECT 1 FROM payroll_runs WHERE year=? AND month=? LIMIT 1", (year, month)).fetchone()
+    reopened = db.execute("SELECT 1 FROM payroll_reopen WHERE year=? AND month=?", (year, month)).fetchone()
+    return bool(saved) and reopened is None
+
+
+@app.route("/salary-advances", methods=["GET", "POST"])
+def salary_advances():
+    """Record salary advances paid to staff ahead of payroll. Each one is taken off
+    net pay in the payroll month chosen ("Deduct from"), shown on the payslip as
+    "Salary Advance". EPF/SOCSO/EIS/PCB are still on the full salary."""
+    db = get_db()
+    today = datetime.datetime.now(MYT).date()
+    error = None
+    if request.method == "POST":
+        if session.get("hr_role") == "approver":
+            abort(403)
+        emp_id = (request.form.get("emp_id") or "").strip()
+        ym = (request.form.get("deduct_month") or "").strip()   # YYYY-MM
+        try:
+            amount = round(float((request.form.get("amount") or "").replace(",", "")), 2)
+            dy, dm = int(ym[:4]), int(ym[5:7])
+        except ValueError:
+            amount, dy, dm = 0, 0, 0
+        emp = db.execute("SELECT emp_id FROM employees WHERE emp_id=?", (emp_id,)).fetchone()
+        if emp is None or amount <= 0 or not dy or not 1 <= dm <= 12:
+            error = "Please choose the employee, an amount above 0 and the payroll month to deduct from."
+        elif _payroll_month_locked(db, dy, dm):
+            error = f"{MONTH_NAMES[dm]} {dy} payroll is already locked - choose a later month (or reopen it first)."
+        else:
+            db.execute(
+                """INSERT INTO salary_advances (emp_id, amount, paid_date, deduct_year, deduct_month, note, recorded_by, recorded_at)
+                   VALUES (?,?,?,?,?,?,?,?)""",
+                (emp_id, amount, (request.form.get("paid_date") or "").strip() or None, dy, dm,
+                 (request.form.get("note") or "").strip()[:200] or None, session.get("hr_username"),
+                 datetime.datetime.now(MYT).isoformat(timespec="seconds")))
+            db.commit()
+            return redirect(url_for("salary_advances"))
+    rows = [dict(r) for r in db.execute(
+        """SELECT a.*, e.full_name FROM salary_advances a LEFT JOIN employees e ON e.emp_id = a.emp_id
+           ORDER BY a.deduct_year DESC, a.deduct_month DESC, a.emp_id""")]
+    for r in rows:
+        r["locked"] = _payroll_month_locked(db, r["deduct_year"], r["deduct_month"])
+    staff = db.execute("SELECT emp_id, full_name FROM employees WHERE status='Active' ORDER BY emp_id").fetchall()
+    return render_template("salary_advances.html", rows=rows, staff=staff, error=error,
+                           default_month=f"{today.year:04d}-{today.month:02d}", today_iso=today.isoformat())
+
+
+@app.route("/salary-advances/<int:adv_id>/delete", methods=["POST"])
+def salary_advance_delete(adv_id):
+    if session.get("hr_role") == "approver":
+        abort(403)
+    db = get_db()
+    row = db.execute("SELECT deduct_year, deduct_month FROM salary_advances WHERE id=?", (adv_id,)).fetchone()
+    if row is None:
+        abort(404)
+    if _payroll_month_locked(db, row["deduct_year"], row["deduct_month"]):
+        abort(400, "That payroll month is locked.")
+    db.execute("DELETE FROM salary_advances WHERE id=?", (adv_id,))
+    db.commit()
+    return redirect(url_for("salary_advances"))
 
 
 @app.route("/payroll/<int:year>/<int:month>/pcb-bulk", methods=["GET", "POST"])

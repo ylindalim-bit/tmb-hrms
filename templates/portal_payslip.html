@@ -51,6 +51,9 @@
   {% if r.other_deduction %}
   <div class="row"><span>Other Deduction{% if r.other_deduction_desc %} ({{ r.other_deduction_desc }}){% endif %}</span><span>RM {{ "%.2f"|format(r.other_deduction) }}</span></div>
   {% endif %}
+  {% if r.advance_deduction %}
+  <div class="row"><span>Salary Advance</span><span>RM {{ "%.2f"|format(r.advance_deduction) }}</span></div>
+  {% endif %}
   <div class="row total"><span>Total Deductions</span><span>RM {{ "%.2f"|format(r.total_deductions + (r.unpaid_deduction or 0)) }}</span></div>
 
   <div class="row total"><span>NET PAY</span><span class="net-good">RM {{ "%.2f"|format(r.net_pay) }}</span></div>

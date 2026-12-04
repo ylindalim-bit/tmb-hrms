@@ -214,6 +214,9 @@
   {% if r.other_deduction %}
   <div class="formula-row"><span class="label">Other Deduction{% if r.other_deduction_desc %} ({{ r.other_deduction_desc }}){% endif %}</span><span class="val">RM {{ "%.2f"|format(r.other_deduction) }}</span></div>
   {% endif %}
+  {% if r.advance_deduction %}
+  <div class="formula-row"><span class="label">Salary Advance (recovered; not deducted from EPF/SOCSO/EIS/PCB wages)</span><span class="val">RM {{ "%.2f"|format(r.advance_deduction) }}</span></div>
+  {% endif %}
   <div class="formula-row result"><span class="label">Total Deductions</span><span class="val">RM {{ "%.2f"|format(r.total_deductions) }}</span></div>
   <div class="formula-row result"><span class="expr">Net Pay = Gross Pay &minus; Total Deductions = {{ "%.2f"|format(r.gross_pay) }} &minus; {{ "%.2f"|format(r.total_deductions) }}</span><span class="val">RM {{ "%.2f"|format(r.net_pay) }}</span></div>
 </div>

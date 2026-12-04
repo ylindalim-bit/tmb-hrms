@@ -18,6 +18,7 @@
   <a class="btn secondary" href="{{ url_for('epf_ecaruman_csv', year=year, month=month) }}">Download EPF File (i-Akaun)</a>
   <a class="btn secondary" href="{{ url_for('pcb_cp39_textfile', year=year, month=month) }}">Download PCB File (e-PCB)</a>
   <a class="btn secondary" href="{{ url_for('pcb_bulk_override', year=year, month=month) }}">Enter PCB from LHDN (all staff)</a>
+  <a class="btn secondary" href="{{ url_for('salary_advances') }}">Salary Advances</a>
   <a class="btn secondary" href="{{ url_for('ocbc_payment_file', year=year, month=month) }}">Generate OCBC Payment File</a>
   <a class="btn secondary" href="{{ url_for('ocbc_kwsp_file', year=year, month=month) }}">Generate OCBC KWSP File</a>
   <a class="btn secondary" href="{{ url_for('ocbc_socso_file', year=year, month=month) }}">Generate OCBC SOCSO/EIS File</a>
@@ -42,7 +43,7 @@
   <th>Basic</th><th>Fixed Allow.</th>
   <th>Var. Allow.</th><th>OT 1.5h</th><th>OT 2.0h</th><th>OT 3.0h</th><th>OT Rate</th><th>Total OT</th><th>Transport</th><th>Meal</th><th>CEWI</th>
   <th>Gross</th><th>EPF (Emp)</th><th>SOCSO (Emp)</th><th>EIS (Emp)</th><th>SKBBK</th><th>PCB</th>
-  <th>EPF (Er)</th><th>SOCSO (Er)</th><th>EIS (Er)</th><th>HRD Levy</th><th>UL Deduction</th><th>Other Ded.</th>
+  <th>EPF (Er)</th><th>SOCSO (Er)</th><th>EIS (Er)</th><th>HRD Levy</th><th>UL Deduction</th><th>Other Ded.</th><th>Salary Advance</th>
   <th>Total Ded.</th><th>NET PAY</th><th class="text">Status</th><th class="text">Bank</th><th class="text">Acct No.</th>
 </tr>
 </thead>
@@ -79,6 +80,7 @@
   <td>{{ "%.2f"|format(r.hrd_levy_employer) }}</td>
   <td{% if r.unpaid_deduction %} style="color:var(--danger); font-weight:600;" title="{{ r.unpaid_days|default(0)|round(1) }} day(s) unpaid leave/absence"{% endif %}>{{ "%.2f"|format(r.unpaid_deduction or 0) }}</td>
   <td {% if r.other_deduction %}title="{{ r.other_deduction_desc or '' }}"{% endif %}>{{ "%.2f"|format(r.other_deduction) }}</td>
+  <td>{{ "%.2f"|format(r.advance_deduction or 0) }}</td>
   <td>{{ "%.2f"|format(r.total_deductions + (r.unpaid_deduction or 0)) }}</td>
   <td><strong>{{ "%.2f"|format(r.net_pay) }}</strong></td>
   <td class="text">
@@ -108,6 +110,7 @@
   <td>{{ "%.2f"|format(totals.hrd_levy_employer) }}</td>
   <td>{{ "%.2f"|format(totals.unpaid_deduction) }}</td>
   <td>{{ "%.2f"|format(totals.other_deduction) }}</td>
+  <td>{{ "%.2f"|format(totals.advance_deduction) }}</td>
   <td>{{ "%.2f"|format(totals.total_deductions + totals.unpaid_deduction) }}</td>
   <td>{{ "%.2f"|format(totals.net_pay) }}</td>
   <td colspan="3"></td>

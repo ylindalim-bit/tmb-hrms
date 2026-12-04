@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Salary Advances - TMB Payroll{% endblock %}
+{% block content %}
+<h1>Salary Advances</h1>
+<p><a href="{{ url_for('run_payroll', year=default_month[:4]|int, month=default_month[5:7]|int) }}">&laquo; Back to Run Payroll</a></p>
+<p style="color:var(--muted); max-width:820px;">
+  Record an advance after you have paid it to the employee (bank transfer / cash). The amount is taken off
+  <strong>net pay</strong> in the payroll month you choose and shows on the payslip as "Salary Advance".
+  EPF, SOCSO, EIS, SKBBK, PCB and HRD are still calculated on the full salary.
+</p>
+{% if error %}<div style="background:#fef2f2; border:1px solid #fca5a5; color:#991b1b; padding:10px 14px; border-radius:6px; margin:12px 0;">{{ error }}</div>{% endif %}
+<div class="card" style="padding:14px 16px; margin:14px 0;">
+<h3 style="margin-top:0;">Add an advance</h3>
+<form method="post" style="display:flex; gap:14px; align-items:flex-end; flex-wrap:wrap;">
+  <div><label>Employee</label>
+    <select name="emp_id" required>
+      <option value="">-- choose --</option>
+      {% for e in staff %}<option value="{{ e.emp_id }}">{{ e.emp_id }} - {{ e.full_name }}</option>{% endfor %}
+    </select></div>
+  <div><label>Amount (RM)</label><input type="number" name="amount" step="0.01" min="0.01" required style="width:120px;"></div>
+  <div><label>Date paid</label><input type="date" name="paid_date" value="{{ today_iso }}"></div>
+  <div><label>Deduct from payroll</label><input type="month" name="deduct_month" value="{{ default_month }}" required></div>
+  <div><label>Note</label><input type="text" name="note" placeholder="e.g. New staff advance" style="width:200px;"></div>
+  <button class="btn" type="submit">Save advance</button>
+</form>
+</div>
+<table>
+  <thead><tr><th>Emp</th><th>Name</th><th style="text-align:right;">Amount (RM)</th><th>Date paid</th><th>Deduct from</th><th>Note</th><th>Recorded</th><th></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr>
+    <td>{{ r.emp_id }}</td><td>{{ r.full_name or '' }}</td>
+    <td style="text-align:right;">{{ "%.2f"|format(r.amount) }}</td>
+    <td>{{ r.paid_date or '' }}</td>
+    <td><a href="{{ url_for('run_payroll', year=r.deduct_year, month=r.deduct_month) }}">{{ month_names[r.deduct_month] }} {{ r.deduct_year }}</a></td>
+    <td>{{ r.note or '' }}</td>
+    <td style="color:var(--muted); font-size:12px;">{{ r.recorded_by or '' }} {{ (r.recorded_at or '')[:10] }}</td>
+    <td>{% if r.locked %}<span style="color:var(--muted);">Locked</span>{% else %}
+      <form method="post" action="{{ url_for('salary_advance_delete', adv_id=r.id) }}" onsubmit="return confirm('Remove this advance?');" style="margin:0;">
+        <button class="btn secondary" type="submit" style="padding:2px 10px;">Remove</button></form>{% endif %}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="8" style="color:var(--muted);">No advances recorded yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

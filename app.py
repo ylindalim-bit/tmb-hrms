@@ -66,6 +66,19 @@ def _hrd_levy_payable(db, rows):
     return round(sum((r["gross_pay"] or 0) for r in rows if (r["hrd_levy_employer"] or 0) > 0) * rate + 1e-9, 2)
 
 
+def statutory_due_hint(year, month):
+    """Plain-English due date for a payroll month's statutory payments: the 15th
+    of the following month, moved back to the Friday before when it falls on a
+    weekend (e.g. "Due by Tue 15 Dec 2026")."""
+    y, m = (year + 1, 1) if month == 12 else (year, month + 1)
+    due = datetime.date(y, m, 15)
+    if due.weekday() >= 5:
+        fri = due - datetime.timedelta(days=due.weekday() - 4)
+        return (f"Due by the 15th of the following month: {due.strftime('%d %b %Y')} falls on a "
+                f"{due.strftime('%A')}, so use Fri {fri.strftime('%d %b %Y')} or earlier.")
+    return f"Due by the 15th of the following month: {due.strftime('%a %d %b %Y')}."
+
+
 def _hrd_rounding_note(rows, payable):
     """One-line explanation when the per-person HRD levies (each rounded) add up
     to a few sen more/less than what HRD Corp's e-Slip charges (1% of the total
@@ -486,6 +499,7 @@ def payslip_release_date(db, year, month):
     return datetime.date(pay_year, pay_month, min(release_day, days_in_release_month))
 
 app = Flask(__name__)
+app.jinja_env.globals["statutory_due_hint"] = statutory_due_hint
 # Persisted to a file (under DATA_DIR - the Persistent Disk in production)
 # rather than regenerated per process start: the server restarts often
 # (crashes, Windows Startup, active development, a Render redeploy), and a

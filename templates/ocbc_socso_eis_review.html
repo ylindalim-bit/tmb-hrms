@@ -14,7 +14,7 @@
       <input type="date" name="value_date" value="{{ value_date }}" min="{{ today_iso }}" required>
       <button type="submit" class="btn secondary" style="padding:4px 12px;">Update</button>
     </div>
-    <p style="color:var(--muted); font-size:12px; margin:4px 0 10px;">Statutory payments are due by the 15th of the following month (15 Nov falls on a Sunday, so use Fri 13 Nov or earlier). The date cannot be in the past.</p>
+    <p style="color:var(--muted); font-size:12px; margin:4px 0 10px;">{{ statutory_due_hint(year, month) }} The date cannot be in the past.</p>
     <label style="font-size:13px; display:block; margin-bottom:6px;">
       <input type="checkbox" name="skbbk" value="1" {% if include_skbbk %}checked{% endif %}>
       Include SKBBK in the SOCSO amount{% if skbbk_n %} ({{ skbbk_n }} employee{{ "s" if skbbk_n != 1 }}, RM{{ "%.2f"|format(skbbk_amt) }}){% endif %}

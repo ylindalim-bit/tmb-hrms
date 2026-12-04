@@ -12,6 +12,7 @@
 <form method="get" action="{{ url_for('salary_advance_report') }}" target="_blank" style="display:flex; gap:10px; align-items:flex-end; margin:10px 0;">
   <div><label>Print report for payroll month</label><input type="month" name="month" value="{{ default_month }}" required></div>
   <button class="btn" type="submit">&#128424; Print Salary Advance Report</button>
+  <button class="btn secondary" type="submit" formaction="{{ url_for('salary_advance_ocbc_pick') }}" formtarget="_self">Generate OCBC Payment File (advances)</button>
 </form>
 <div class="card" style="padding:14px 16px; margin:14px 0;">
 <h3 style="margin-top:0;">Add an advance</h3>

@@ -131,6 +131,12 @@ def _add_headcount_block(ws, start_row, totals, employee_count, paid_count=None)
         return round(eyee_val + eyer_val, 2)
 
     r_idx = header_row + 1
+    # Net pay to staff (after all deductions incl. salary advances) - the bank payment total.
+    ws.cell(row=r_idx, column=1, value="NET PAY").font = Font(bold=True)
+    net_cell = ws.cell(row=r_idx, column=5, value=round(totals.get("net_pay") or 0, 2))
+    net_cell.number_format = "#,##0.00"
+    net_cell.font = Font(bold=True)
+    r_idx += 2
     perkeso_first_row = r_idx
     perkeso_total = 0
     for label, eyee, eyer in perkeso_rows:
@@ -5780,21 +5786,28 @@ def get_ocbc_bank_file_settings(db):
     return {k: rows.get(k) or "" for k, _ in OCBC_BANK_FILE_FIELDS}
 
 
-def _build_ocbc_giro_file(db, year, month, value_date, consume_tape_id=True):
+def _build_ocbc_giro_file(db, year, month, value_date, consume_tape_id=True, payees=None,
+                          txn_desc="SALARY", batch_ref=None):
     """Builds the OCBC Velocity "Giro Payment With Check ID (MY)" bulk
     payment file content for a month's payroll (net pay), plus the list of
     employees skipped for missing/unrecognised bank details. Set
     consume_tape_id=False for a preview (review page) so looking at the
     file doesn't burn a Tape Id that a real download would then also need -
     Tape Id only has to be unique per value date, and the review page may
-    be viewed more than once before an actual download happens."""
+    be viewed more than once before an actual download happens.
+    payees: instead of the month's net pay, pay these rows (each with emp_id,
+    full_name, bank_name, bank_account_no, ic_passport_no and net_pay = the
+    amount), e.g. salary advances; txn_desc/batch_ref label the payment."""
     settings = get_ocbc_bank_file_settings(db)
-    rows = db.execute(
-        """SELECT pr.*, e.full_name, e.bank_name, e.bank_account_no, e.ic_passport_no
-           FROM payroll_runs pr JOIN employees e ON e.emp_id = pr.emp_id
-           WHERE pr.year=? AND pr.month=? AND pr.net_pay > 0 ORDER BY pr.emp_id""",
-        (year, month),
-    ).fetchall()
+    if payees is not None:
+        rows = payees
+    else:
+        rows = db.execute(
+            """SELECT pr.*, e.full_name, e.bank_name, e.bank_account_no, e.ic_passport_no
+               FROM payroll_runs pr JOIN employees e ON e.emp_id = pr.emp_id
+               WHERE pr.year=? AND pr.month=? AND pr.net_pay > 0 ORDER BY pr.emp_id""",
+            (year, month),
+        ).fetchall()
 
     skipped = []
     details = []
@@ -5818,7 +5831,7 @@ def _build_ocbc_giro_file(db, year, month, value_date, consume_tape_id=True):
             + "C"
             + _pad_left(new_ic, 12)
             + _pad_left("", 8)          # Old IC No. - not tracked separately
-            + _pad_left("SALARY", 20)   # Txn description/Recipient's Reference
+            + _pad_left(txn_desc, 20)   # Txn description/Recipient's Reference
             + _pad_left("", 20)         # Business Registration No.
             + _pad_left("", 20)         # Reference Number/Other Payment Details
             + _pad_left(fi_id, 9)       # Receiving FI ID
@@ -5857,7 +5870,7 @@ def _build_ocbc_giro_file(db, year, month, value_date, consume_tape_id=True):
         + "N"
         + crediting_date
         + _pad_left("", 40)
-        + _pad_left(f"SALARY {month:02d}{year:04d}", 16)
+        + _pad_left(batch_ref or f"SALARY {month:02d}{year:04d}", 16)
         + _pad_left("", 334)
     )
     trailer = (
@@ -7459,6 +7472,73 @@ def salary_advance_report():
            WHERE a.deduct_year=? AND a.deduct_month=? ORDER BY a.emp_id, a.paid_date""", (year, month)).fetchall()
     return render_template("salary_advance_report.html", rows=rows, year=year, month=month,
                            total=round(sum(r["amount"] or 0 for r in rows), 2), printed=today)
+
+
+def _salary_advance_payees(db, year, month):
+    """One OCBC payee row per employee: the total of their salary advances that
+    are deducted from this payroll month."""
+    return [dict(r) for r in db.execute(
+        """SELECT a.emp_id, e.full_name, e.bank_name, e.bank_account_no, e.ic_passport_no,
+                  ROUND(SUM(a.amount), 2) AS net_pay, MIN(a.paid_date) AS paid_date
+           FROM salary_advances a JOIN employees e ON e.emp_id = a.emp_id
+           WHERE a.deduct_year=? AND a.deduct_month=? GROUP BY a.emp_id ORDER BY a.emp_id""",
+        (year, month)).fetchall()]
+
+
+def _advance_value_date(payees):
+    today = datetime.datetime.now(MYT).date().isoformat()
+    first = min((p["paid_date"] for p in payees if p["paid_date"]), default=None)
+    return first if first and first >= today else today
+
+
+@app.route("/salary-advances/ocbc-file")
+def salary_advance_ocbc_pick():
+    ym = (request.args.get("month") or "").strip()
+    try:
+        return redirect(url_for("salary_advance_ocbc_file", year=int(ym[:4]), month=int(ym[5:7])))
+    except ValueError:
+        abort(400)
+
+
+@app.route("/salary-advances/<int:year>/<int:month>/ocbc-file")
+def salary_advance_ocbc_file(year, month):
+    """Review page for the OCBC GIRO file that pays the salary advances recorded
+    for this payroll month (same Velocity upload as the salary file)."""
+    db = get_db()
+    settings = get_ocbc_bank_file_settings(db)
+    if not settings["ocbc_branch_code"] or not settings["ocbc_company_account_no"]:
+        return ("OCBC bank file settings are incomplete - fill in the Branch No. and "
+                "Company Account No. under Settings first."), 400
+    payees = _salary_advance_payees(db, year, month)
+    if not payees:
+        return f"No salary advances recorded for {MONTH_NAMES[month]} {year} payroll.", 400
+    value_date = request.args.get("value_date") or _advance_value_date(payees)
+    _c, skipped, count, total_cents = _build_ocbc_giro_file(
+        db, year, month, value_date, consume_tape_id=False, payees=payees)
+    return render_template("ocbc_payment_file_review.html", year=year, month=month,
+                           value_date=value_date, skipped=skipped, count=count,
+                           total_amount=total_cents / 100, today_iso=datetime.datetime.now(MYT).date().isoformat(),
+                           file_title=f"OCBC Payment File for Salary Advances &mdash; {MONTH_NAMES[month]} {year} payroll",
+                           download_url=url_for("salary_advance_ocbc_download", year=year, month=month, value_date=value_date),
+                           back_url=url_for("salary_advances"))
+
+
+@app.route("/salary-advances/<int:year>/<int:month>/ocbc-file/download")
+def salary_advance_ocbc_download(year, month):
+    db = get_db()
+    settings = get_ocbc_bank_file_settings(db)
+    if not settings["ocbc_branch_code"] or not settings["ocbc_company_account_no"]:
+        return ("OCBC bank file settings are incomplete - fill in the Branch No. and "
+                "Company Account No. under Settings first."), 400
+    payees = _salary_advance_payees(db, year, month)
+    value_date = request.args.get("value_date") or _advance_value_date(payees)
+    content, _s, count, _t = _build_ocbc_giro_file(
+        db, year, month, value_date, consume_tape_id=True, payees=payees,
+        txn_desc="SALARY ADVANCE", batch_ref=f"ADVANCE {month:02d}{year:04d}")
+    if count == 0:
+        return "No salary advances with recognised bank details to pay for this month.", 400
+    return Response(content, mimetype="text/plain", headers={
+        "Content-Disposition": f"attachment; filename=OCBC_GIRO_ADVANCE_{month:02d}{year:04d}.txt"})
 
 
 @app.route("/salary-advances/<int:adv_id>/delete", methods=["POST"])

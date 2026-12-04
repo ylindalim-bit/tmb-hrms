@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}OCBC Payment File - {{ month_names[month] }} {{ year }} - TMB Payroll{% endblock %}
 {% block content %}
-<h1>OCBC Bulk Payment File &mdash; {{ month_names[month] }} {{ year }}</h1>
+<h1>{% if file_title %}{{ file_title|safe }}{% else %}OCBC Bulk Payment File &mdash; {{ month_names[month] }} {{ year }}{% endif %}</h1>
+{% if back_url %}<p><a href="{{ back_url }}">&laquo; Back</a></p>{% endif %}
 
 <div class="card" style="max-width:560px;">
   <p><strong>{{ count }}</strong> employee{{ "s" if count != 1 }} will be paid, totalling <strong>RM{{ "%.2f"|format(total_amount) }}</strong>.</p>
@@ -25,7 +26,7 @@
   </div>
   {% endif %}
 
-  <a class="btn" href="{{ url_for('ocbc_payment_file_download', year=year, month=month, value_date=value_date) }}">Download Payment File</a>
+  <a class="btn" href="{{ download_url or url_for('ocbc_payment_file_download', year=year, month=month, value_date=value_date) }}">Download Payment File</a>
   <a class="btn secondary" href="{{ url_for('payroll_settings_page') }}">Edit Bank File Settings</a>
 
   <p style="color:var(--muted); font-size:12px; margin-top:16px;">

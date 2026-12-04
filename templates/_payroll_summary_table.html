@@ -42,6 +42,8 @@
 <table class="stat-box" style="width:auto;">
   <tr><td colspan="4"><strong>Head count</strong> &nbsp; {{ results|length }} employees{% if paid_n != results|length %} ({{ paid_n }} with payment, {{ results|length - paid_n }} net pay zero){% endif %}</td></tr>
   <tr><td></td><td class="num"><strong>E'yee</strong></td><td class="num"><strong>E'yer</strong></td><td class="num"><strong>Total</strong></td></tr>
+  <tr><td class="lbl"><strong>NET PAY</strong></td><td></td><td></td><td class="num"><strong>{{ "%.2f"|format(totals.net_pay) }}</strong></td></tr>
+  <tr><td colspan="4" style="height:8px;"></td></tr>
   <tr>
     <td class="lbl">SOCSO</td><td class="num">{{ "%.2f"|format(totals.socso_employee) }}</td><td class="num">{{ "%.2f"|format(totals.socso_employer) }}</td><td class="num">{{ "%.2f"|format(totals.socso_employee + totals.socso_employer) }}</td>
     <td class="stat-side brace small" rowspan="2">}</td>

@@ -7441,6 +7441,26 @@ def salary_advances():
                            default_month=f"{today.year:04d}-{today.month:02d}", today_iso=today.isoformat())
 
 
+@app.route("/salary-advances/report")
+def salary_advance_report():
+    """Printable Salary Advance Report for one payroll month (the month the advances
+    are deducted from), with a column for each employee to sign on receipt."""
+    db = get_db()
+    today = datetime.datetime.now(MYT).date()
+    ym = (request.args.get("month") or f"{today.year:04d}-{today.month:02d}").strip()
+    try:
+        year, month = int(ym[:4]), int(ym[5:7])
+        assert 1 <= month <= 12
+    except (ValueError, AssertionError):
+        abort(400)
+    rows = db.execute(
+        """SELECT a.*, e.full_name, e.ic_passport_no, e.position, e.department
+           FROM salary_advances a LEFT JOIN employees e ON e.emp_id = a.emp_id
+           WHERE a.deduct_year=? AND a.deduct_month=? ORDER BY a.emp_id, a.paid_date""", (year, month)).fetchall()
+    return render_template("salary_advance_report.html", rows=rows, year=year, month=month,
+                           total=round(sum(r["amount"] or 0 for r in rows), 2), printed=today)
+
+
 @app.route("/salary-advances/<int:adv_id>/delete", methods=["POST"])
 def salary_advance_delete(adv_id):
     if session.get("hr_role") == "approver":

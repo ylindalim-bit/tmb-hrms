@@ -9,6 +9,10 @@
   EPF, SOCSO, EIS, SKBBK, PCB and HRD are still calculated on the full salary.
 </p>
 {% if error %}<div style="background:#fef2f2; border:1px solid #fca5a5; color:#991b1b; padding:10px 14px; border-radius:6px; margin:12px 0;">{{ error }}</div>{% endif %}
+<form method="get" action="{{ url_for('salary_advance_report') }}" target="_blank" style="display:flex; gap:10px; align-items:flex-end; margin:10px 0;">
+  <div><label>Print report for payroll month</label><input type="month" name="month" value="{{ default_month }}" required></div>
+  <button class="btn" type="submit">&#128424; Print Salary Advance Report</button>
+</form>
 <div class="card" style="padding:14px 16px; margin:14px 0;">
 <h3 style="margin-top:0;">Add an advance</h3>
 <form method="post" style="display:flex; gap:14px; align-items:flex-end; flex-wrap:wrap;">

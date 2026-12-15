@@ -8070,6 +8070,7 @@ CANDIDATE_DOC_CHECKLIST = [
     ("ic", "I/C copy (front and back)", "Front and back of your I/C. You can choose 2 files, or one file with both sides.", False),
     ("medical", "Medical check-up report", "The report from your medical check-up.", False),
     ("passport", "Passport copy", "The photo page of your passport. No passport yet? Apply for one now and upload it when you receive it.", False),
+    ("visa", "Visa Copy", "Your Malaysian visa / work permit (the page or card showing your name and visa details). No visa yet? Upload it when you receive it.", False),
     ("photo", "Passport-size photo", "A recent passport-size photo (JPG or PNG).", True),
     ("bank_proof", "Bank account proof (statement or bank book)", "A bank statement, or the first page of your bank book, showing your name and account number.", False),
 ]
@@ -9793,7 +9794,7 @@ def _image_to_pdf_page_bytes(image_path):
 
 
 # What to print, per checklist item: images go two to a page (I/C front + back, bank proof) or one per page.
-PRINT_A4_KINDS = {"ic": 2, "passport": 2, "bank_proof": 2, "signed_loe": 1, "medical": 1, "photo": 1}
+PRINT_A4_KINDS = {"ic": 2, "passport": 2, "visa": 2, "bank_proof": 2, "signed_loe": 1, "medical": 1, "photo": 1}
 
 
 def _trim_photo_background(im):

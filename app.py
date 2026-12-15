@@ -8794,6 +8794,7 @@ def recruitment_detail(app_id):
         candidate_link=_candidate_link(application) if application["bank_info_token"] else None,
         checklist=_candidate_checklist(db, application),
         checklist_reminder=_candidate_reminder(application, _candidate_checklist(db, application)),
+        visa_required=_visa_required(application),
         family=json.loads(application["family_particulars_json"] or "[]"),
         education=json.loads(application["education_json"] or "[]"),
         other_quals=json.loads(application["other_qualifications_json"] or "[]"),

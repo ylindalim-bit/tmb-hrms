@@ -152,6 +152,12 @@
           <td class="text" style="{% if i.done %}color:var(--muted);{% else %}color:#dc2626; font-weight:700;{% endif %}">{% if i.key == 'bank' %}{{ 'received' if i.done else 'missing' }}{% elif i.key == 'sizes' %}{{ i.value if i.value else 'missing' }}{% else %}{{ (i.count ~ ' file' ~ ('s' if i.count != 1 else '')) if i.done else 'missing' }}{% endif %}</td>
           <td class="text">{% if i.done and i.key not in ('bank', 'sizes') %}<a href="{{ url_for('recruitment_print_a4', app_id=a.id, kind=i.key) }}" target="_blank" rel="noopener" style="font-size:12px; font-weight:600;" title="Open as an A4 page, ready to print">Print A4</a>{% endif %}</td></tr>
       {% endfor %}
+      {% if not visa_required %}
+      <tr><td class="text" style="width:26px;"><span style="color:var(--muted);">&ndash;</span></td>
+          <td class="text" style="color:var(--muted);">Visa Copy</td>
+          <td class="text" style="color:var(--muted);">not required</td>
+          <td class="text"><form method="post" action="{{ url_for('recruitment_set_visa_required', app_id=a.id) }}" style="margin:0;"><input type="hidden" name="visa_override" value="Y"><button class="btn secondary" type="submit" style="padding:1px 8px; font-size:12px;">Add Visa Copy</button></form></td></tr>
+      {% endif %}
     </table>
     <form method="post" action="{{ url_for('recruitment_set_sizes', app_id=a.id) }}" style="margin-top:8px; display:flex; gap:6px; align-items:center; flex-wrap:wrap; font-size:12px;">
       <span style="color:var(--muted);">Sizes (e.g. from WhatsApp):</span>

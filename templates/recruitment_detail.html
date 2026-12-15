@@ -159,6 +159,15 @@
       <select name="shoe_size" style="width:auto; font-size:12px;"><option value="">Shoe...</option>{% for s in shoe_sizes %}<option value="{{ s }}" {% if a.shoe_size == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
       <button class="btn secondary" type="submit" style="padding:2px 10px; font-size:12px;">Save sizes</button>
     </form>
+    <form method="post" action="{{ url_for('recruitment_set_visa_required', app_id=a.id) }}" style="margin-top:6px; display:flex; gap:6px; align-items:center; flex-wrap:wrap; font-size:12px;">
+      <span style="color:var(--muted);">Visa copy:</span>
+      <select name="visa_override" style="width:auto; font-size:12px;">
+        <option value="" {% if not a.visa_override %}selected{% endif %}>Automatic (Malaysians don't need one)</option>
+        <option value="Y" {% if a.visa_override == 'Y' %}selected{% endif %}>Required</option>
+        <option value="N" {% if a.visa_override == 'N' %}selected{% endif %}>Not needed</option>
+      </select>
+      <button class="btn secondary" type="submit" style="padding:2px 10px; font-size:12px;">Save</button>
+    </form>
     {% if new_candidate_files %}
     <div style="margin-top:10px; padding:8px 10px; background:#eff6ff; border:1px solid #93c5fd; border-radius:8px; font-size:13px;">
       &#128206; <strong>{{ new_candidate_files|length }} new file{{ 's' if new_candidate_files|length != 1 }} uploaded by the candidate since you last looked:</strong>

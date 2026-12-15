@@ -8095,6 +8095,19 @@ CANDIDATE_DOC_MAX_BYTES = 10 * 1024 * 1024
 CANDIDATE_DOC_MAX_PER_ITEM = 6
 
 
+def _visa_required(application):
+    """A visa copy is needed from foreign candidates only. HR can force it with visa_override ('Y' = needed,
+    'N' = not needed); otherwise it follows the nationality on the application (Malaysian = not needed)."""
+    keys = application.keys()
+    override = (application["visa_override"] or "") if "visa_override" in keys else ""
+    if override == "Y":
+        return True
+    if override == "N":
+        return False
+    nat = ((application["nationality"] or "") if "nationality" in keys else "").strip().lower()
+    return "malaysia" not in nat
+
+
 def _candidate_checklist(db, application):
     """[{key, label, hint, images_only, count, done}] - the tick-list for one candidate (last item: bank details)."""
     have = {}
@@ -8102,7 +8115,7 @@ def _candidate_checklist(db, application):
                         (application["id"],)).fetchall():
         have[r["doc_type"]] = r["n"]
     items = [{"key": k, "label": lbl, "hint": hint, "images_only": img, "count": have.get(lbl, 0), "done": have.get(lbl, 0) > 0}
-             for k, lbl, hint, img in CANDIDATE_DOC_CHECKLIST]
+             for k, lbl, hint, img in CANDIDATE_DOC_CHECKLIST if k != "visa" or _visa_required(application)]
     ww, shoe = (application["workwear_size"] or "") if "workwear_size" in application.keys() else "", \
                (application["shoe_size"] or "") if "shoe_size" in application.keys() else ""
     sizes_done = bool(ww and shoe)
@@ -8188,6 +8201,21 @@ def recruitment_set_sizes(app_id):
     return redirect(url_for("recruitment_detail", app_id=app_id) + "#employment-letter")
 
 
+@app.route("/hr/recruitment/<int:app_id>/visa-required", methods=["POST"])
+def recruitment_set_visa_required(app_id):
+    """HR says whether this candidate needs to supply a visa copy (auto = by nationality, Malaysian = not needed)."""
+    if session.get("hr_role") == "approver":
+        abort(403)
+    db = get_db()
+    _ensure_candidate_lock_columns(db)
+    if db.execute("SELECT 1 FROM job_applications WHERE id=?", (app_id,)).fetchone() is None:
+        abort(404)
+    val = request.form.get("visa_override", "")
+    db.execute("UPDATE job_applications SET visa_override=? WHERE id=?", (val if val in ("Y", "N") else None, app_id))
+    db.commit()
+    return redirect(url_for("recruitment_detail", app_id=app_id) + "#employment-letter")
+
+
 def _candidate_reminder(application, checklist):
     """A ready-to-send WhatsApp message listing what is still missing, with the upload link (None if nothing is missing)."""
     missing = [i["label"] for i in checklist if not i["done"]]
@@ -8202,7 +8230,7 @@ def _candidate_reminder(application, checklist):
 
 def _checklist_progress_map(db, applications):
     """{application_id: (done, total)} for the Recruitment list."""
-    total = len(CANDIDATE_DOC_CHECKLIST) + 2        # + sizes + bank details
+    total = len(CANDIDATE_DOC_CHECKLIST) + 2        # + sizes + bank details (less 1 if no visa is needed)
     labels = {lbl: k for k, lbl, _h, _i in CANDIDATE_DOC_CHECKLIST}
     have = {}
     for r in db.execute("SELECT DISTINCT application_id, doc_type FROM job_application_documents").fetchall():
@@ -8210,12 +8238,17 @@ def _checklist_progress_map(db, applications):
             have.setdefault(r["application_id"], set()).add(r["doc_type"])
     out = {}
     for a in applications:
-        done = len(have.get(a["id"], ()))
+        got = set(have.get(a["id"], ()))
+        a_total = total
+        if not _visa_required(a):
+            got.discard("Visa Copy")
+            a_total -= 1
+        done = len(got)
         if (a["bank_name"] or "").strip() and (a["bank_account_no"] or "").strip():
             done += 1
         if "workwear_size" in a.keys() and a["workwear_size"] and a["shoe_size"]:
             done += 1
-        out[a["id"]] = (done, total)
+        out[a["id"]] = (done, a_total)
     return out
 
 
@@ -8234,7 +8267,7 @@ def _ensure_candidate_lock_columns(db):
     try:
         cols = [r[1] for r in db.execute("PRAGMA table_info(job_applications)").fetchall()]
         for col in ("docs_locked", "docs_locked_by", "docs_locked_at", "reupload_request", "reupload_requested_at", "docs_seen_at",
-                    "workwear_size", "shoe_size"):
+                    "workwear_size", "shoe_size", "visa_override"):
             if col not in cols:
                 db.execute(f"ALTER TABLE job_applications ADD COLUMN {col} TEXT")
         db.commit()

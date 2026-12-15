@@ -8070,7 +8070,7 @@ CANDIDATE_DOC_CHECKLIST = [
     ("ic", "I/C copy (front and back)", "Front and back of your I/C. You can choose 2 files, or one file with both sides.", False),
     ("medical", "Medical check-up report", "The report from your medical check-up.", False),
     ("passport", "Passport copy", "The photo page of your passport. No passport yet? Apply for one now and upload it when you receive it.", False),
-    ("visa", "Visa Copy", "Your Malaysian visa / work permit (the page or card showing your name and visa details). No visa yet? Upload it when you receive it.", False),
+    ("visa", "Visa Copy", "A copy of your visa (the page showing your name and visa details), e.g. the China visa for work trips. Still applying? Upload it when you receive it.", False),
     ("photo", "Passport-size photo", "A recent passport-size photo (JPG or PNG).", True),
     ("bank_proof", "Bank account proof (statement or bank book)", "A bank statement, or the first page of your bank book, showing your name and account number.", False),
 ]

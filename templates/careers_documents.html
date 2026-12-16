@@ -123,7 +123,18 @@
           </tbody>
         </table>
       </div>
-      <p style="margin:4px 0 0; color:var(--muted);">Two sizes in one box (for example &ldquo;S, M&rdquo;) means either fits &mdash; choose the one you prefer. Empty box = no size listed; choose the nearest. Shoe size: measure your foot length in mm and match it to the list above.</p>
+      <p style="margin:4px 0 0; color:var(--muted);">Two sizes in one box (for example &ldquo;S, M&rdquo;) means either fits &mdash; choose the one you prefer. Empty box = no size listed; choose the nearest. Shoe size: measure your foot length in mm and match it to the table below.</p>
+    </div>
+    <div style="margin-top:12px; font-size:12px;">
+      <strong>Safety shoe size chart</strong> &mdash; measure your foot length (mm) and find your shoe size.
+      <div style="overflow-x:auto; margin-top:6px; border:1px solid var(--border); border-radius:6px;">
+        <table style="border-collapse:collapse; width:100%; min-width:430px; text-align:center; font-size:12px;">
+          <tr style="background:#f1f5f9;"><th style="padding:5px 6px; border:1px solid var(--border); text-align:left; white-space:nowrap;">Shoe size</th>
+            {% for s in shoe_sizes %}<th style="padding:5px 4px; border:1px solid var(--border);">{{ s }}</th>{% endfor %}</tr>
+          <tr><th style="padding:5px 6px; border:1px solid var(--border); background:#f1f5f9; text-align:left; white-space:nowrap;">Foot length (mm)</th>
+            {% for s, mm in shoe_sizes.items() %}<td style="padding:5px 4px; border:1px solid var(--border); font-weight:600;">{{ mm }}</td>{% endfor %}</tr>
+        </table>
+      </div>
     </div>
   </div>
   {% else %}

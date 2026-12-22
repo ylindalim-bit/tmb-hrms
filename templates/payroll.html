@@ -128,10 +128,20 @@
 </div>
 {% endif %}
 
-{% if month_locked and all_finalized %}
+{% if month_locked %}
 <div class="card" style="background:#dcfce7; border-color:#16a34a;">
   <strong>&#128274; Payroll for {{ month_names[month] }} {{ year }} is finalized and locked.</strong>
   Attendance, leave and OT for this month can no longer be changed.
+  {% if not all_finalized %}
+  <div style="margin-top:8px;">
+    No payslip is saved for: <strong>{{ results|map(attribute="emp_id")|reject("in", finalized)|join(", ") }}</strong>.
+  </div>
+  <form method="post" action="{{ url_for('finalize_payroll', year=year, month=month) }}" style="margin-top:8px;"
+        onsubmit="return confirm('Save a payslip for the staff listed as not saved? Saved payslips of other staff are not changed.');">
+    <input type="hidden" name="lock" value="1">
+    <button class="btn secondary" type="submit" style="padding:4px 10px;">Save payslip for the missing staff only</button>
+  </form>
+  {% endif %}
   {% if hr_role == "admin" %}
   <form method="post" action="{{ url_for('reopen_payroll', year=year, month=month) }}" style="margin-top:8px;"
         onsubmit="return confirm('Reopen {{ month_names[month] }} {{ year }}? Attendance can then be edited until you lock it again. Only do this to correct a mistake.');">
@@ -145,7 +155,7 @@
   <strong>&#128275; {{ month_names[month] }} {{ year }} is NOT locked yet.</strong>
   The figures are saved{% if reopened and reopened.reopened_by != "not locked yet" %} (reopened by {{ reopened.reopened_by }}){% endif %}, but attendance, leave and OT can still be edited and the numbers above follow any change.
   When you have checked everything and are ready, lock the month.
-  {% set can_relock = hr_role == "admin" and all_finalized and reopened and reopened.reopened_by != "not locked yet" %}
+  {% set can_relock = hr_role == "admin" and reopened and reopened.reopened_by != "not locked yet" %}
   {% if can_relock %}
   <div style="margin-top:8px; font-weight:600; color:var(--danger);">
     If this month was already paid, use "Lock again (keep saved figures)". The other two buttons recalculate the

@@ -145,7 +145,20 @@
   <strong>&#128275; {{ month_names[month] }} {{ year }} is NOT locked yet.</strong>
   The figures are saved{% if reopened and reopened.reopened_by != "not locked yet" %} (reopened by {{ reopened.reopened_by }}){% endif %}, but attendance, leave and OT can still be edited and the numbers above follow any change.
   When you have checked everything and are ready, lock the month.
+  {% set can_relock = hr_role == "admin" and all_finalized and reopened and reopened.reopened_by != "not locked yet" %}
+  {% if can_relock %}
+  <div style="margin-top:8px; font-weight:600; color:var(--danger);">
+    If this month was already paid, use "Lock again (keep saved figures)". The other two buttons recalculate the
+    whole month and replace the saved payslips.
+  </div>
+  {% endif %}
   <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
+    {% if can_relock %}
+    <form method="post" action="{{ url_for('relock_payroll', year=year, month=month) }}"
+          onsubmit="return confirm('Lock {{ month_names[month] }} {{ year }} again and keep the saved payslip figures as they are?');">
+      <button class="btn" type="submit">&#128274; Lock again (keep saved figures)</button>
+    </form>
+    {% endif %}
     <form method="post" action="{{ url_for('finalize_payroll', year=year, month=month) }}"
           onsubmit="return confirm('Save the latest figures for {{ month_names[month] }} {{ year }}? The month stays unlocked.');">
       <button class="btn secondary" type="submit">Save latest figures (stay unlocked)</button>

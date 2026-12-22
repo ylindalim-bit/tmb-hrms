@@ -716,7 +716,7 @@ def payroll_locked_page(e):
         "<p>Attendance, leave and OT for a finalized month can't be changed, so the payslip and the statutory "
         "files stay exactly as they were paid. <strong>Nothing was saved.</strong></p>"
         "<p>If a correction is really needed, an admin can <em>Reopen</em> the month from the Run Payroll page, "
-        "make the change, and finalize it again.</p>"
+        "make the change, then click <em>Lock again (keep saved figures)</em>.</p>"
         f"<p><a href=\"/payroll/{e.year}/{e.month}\">Go to Run Payroll - {month_label}</a> &nbsp;|&nbsp; "
         "<a href=\"javascript:history.back()\">Go back</a></p></body>"
     )

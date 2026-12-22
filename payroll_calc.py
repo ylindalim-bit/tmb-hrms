@@ -734,6 +734,15 @@ def calculate_payroll(conn: sqlite3.Connection, emp_id: str, year: int, month: i
     }
 
 
+_FROZEN_BLANK_AS_ZERO = (
+    "basic_salary", "fixed_allowance", "variable_allowance", "working_days_in_month", "days_worked",
+    "paid_leave_days", "unpaid_days", "days_employed", "prorate_factor", "transport_allowance",
+    "meal_allowance", "cewi_allowance", "ot_hours_1_5", "ot_hours_2_0", "ot_hours_3_0",
+    "ot_pay", "ot_pay_1_5", "ot_pay_2_0", "ot_pay_3_0", "ot_hourly_rate",
+    "additional_epf_employee", "hrd_levy_employer",
+)
+
+
 def get_payroll_result(conn: sqlite3.Connection, emp_id: str, year: int, month: int):
     """
     Returns the frozen record from a finalized payroll run if one exists for
@@ -758,6 +767,11 @@ def get_payroll_result(conn: sqlite3.Connection, emp_id: str, year: int, month: 
         pass
 
     result = dict(row)
+    # Some early 2026 records hold only the statutory totals, with no salary breakdown. Show those
+    # blanks as 0 so the pages, payslips and Excel can still add up. Nothing stored is changed.
+    for key in _FROZEN_BLANK_AS_ZERO:
+        if result.get(key) is None:
+            result[key] = 0.0
     emp = conn.execute("SELECT full_name FROM employees WHERE emp_id=?", (emp_id,)).fetchone()
     result["full_name"] = emp["full_name"] if emp else emp_id
     result["ot_hours"] = (result["ot_hours_1_5"] or 0) + (result["ot_hours_2_0"] or 0) + (result["ot_hours_3_0"] or 0)

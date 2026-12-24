@@ -8150,6 +8150,21 @@ def _candidate_link(application):
     return url
 
 
+@app.route("/hr/recruitment/<int:app_id>/name", methods=["POST"])
+def recruitment_set_name(app_id):
+    """HR corrects a candidate's name (e.g. the candidate typed their I/C number into the name box)."""
+    if session.get("hr_role") == "approver":
+        abort(403)
+    db = get_db()
+    if db.execute("SELECT 1 FROM job_applications WHERE id=?", (app_id,)).fetchone() is None:
+        abort(404)
+    name = " ".join((request.form.get("full_name") or "").split())[:200]
+    if name:
+        db.execute("UPDATE job_applications SET full_name=? WHERE id=?", (name, app_id))
+        db.commit()
+    return redirect(url_for("recruitment_detail", app_id=app_id))
+
+
 @app.route("/hr/recruitment/<int:app_id>/date-of-birth", methods=["POST"])
 def recruitment_set_dob(app_id):
     """HR corrects a candidate's date of birth (e.g. the candidate typed day and month the wrong way round); the

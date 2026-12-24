@@ -63,6 +63,17 @@
   </div>
 </div>
 {% if hr_role != "approver" %}
+<div class="no-print" style="margin-top:6px;">
+  <button type="button" class="btn secondary" style="padding:2px 10px; font-size:12px;"
+          onclick="document.getElementById('name-form').style.display='flex'; this.style.display='none';">Edit name</button>
+  <form id="name-form" method="post" action="{{ url_for('recruitment_set_name', app_id=a.id) }}"
+        style="display:none; gap:6px; align-items:center; flex-wrap:wrap;">
+    <input type="text" name="full_name" value="{{ a.full_name }}" maxlength="200" required style="width:340px;">
+    <button type="submit" class="btn" style="padding:4px 12px;">Save name</button>
+  </form>
+</div>
+{% endif %}
+{% if hr_role != "approver" %}
 <form method="post" action="{{ url_for('recruitment_transfer_documents', app_id=a.id) }}" class="no-print"
       style="margin-top:-6px; margin-bottom:10px; display:flex; align-items:center; gap:6px;">
   <span style="font-size:12px; color:var(--muted);">Already created the employee record? Transfer these documents to Employee ID:</span>

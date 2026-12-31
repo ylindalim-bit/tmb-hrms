@@ -4936,9 +4936,14 @@ def confirmation_appraisal(emp_id):
         ratings = json.loads(ap["ratings_json"] or "{}")
         sup = db.execute("SELECT full_name FROM hr_users WHERE username=?", (ap["supervisor_username"],)).fetchone()
         ap_supervisor = (sup["full_name"] if sup and sup["full_name"] else ap["supervisor_username"]) or ""
+    # ?lang=zh prints the Chinese version; the switch links keep the chosen date / appraisal
+    keep = {k: request.args[k] for k in ("appraisal_date", "appraisal_id", "blank") if k in request.args}
     return render_template(
         "confirmation_appraisal.html", emp=emp, appraisal_date=appraisal_date,
         record_from=record_from, leave_totals=leave_totals, ap=ap, ratings=ratings, ap_supervisor=ap_supervisor,
+        zh=request.args.get("lang") == "zh",
+        en_url=url_for("confirmation_appraisal", emp_id=emp_id, **keep),
+        zh_url=url_for("confirmation_appraisal", emp_id=emp_id, lang="zh", **keep),
     )
 
 

@@ -1,11 +1,14 @@
+{#- English by default; ?lang=zh shows the Chinese version. t() picks the wording; stored values and
+    the keys used to look up ratings / bands stay in English. -#}
+{%- macro t(en, cn) %}{{ cn if zh else en }}{% endmacro -%}
 <!doctype html>
-<html lang="en-GB">
+<html lang="{{ 'zh-CN' if zh else 'en-GB' }}">
 <head>
 <meta charset="utf-8">
-<title>Performance Appraisal Form - {{ emp.emp_id }}</title>
+<title>{{ t('Performance Appraisal Form', '绩效考核表') }} - {{ emp.emp_id }}</title>
 <style>
   body {
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: Arial, Helvetica, "Microsoft YaHei", sans-serif;
     max-width: 860px;
     margin: 30px auto;
     padding: 0 20px;
@@ -62,6 +65,8 @@
   .toolbar label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #444; font-weight: 600; }
   .toolbar input { font-size: 13px; padding: 5px 6px; border: 1px solid #ccc; border-radius: 4px; }
   .page-break { page-break-before: always; }
+  .toolbar .lang { padding: 7px 12px; border: 1px solid #1d4ed8; border-radius: 6px; color: #1d4ed8; text-decoration: none; font-weight: 600; font-size: 12px; }
+  .toolbar .lang.on { background: #1d4ed8; color: #fff; }
   @media print {
     .toolbar { display: none; }
     body { margin: 0 auto; font-size: 9.5px; }
@@ -85,9 +90,12 @@
 <body>
 
 <form class="toolbar" method="get">
-  <button type="button" onclick="window.print()">Print / Save as PDF</button>
-  <label>Appraisal Date <input type="date" name="appraisal_date" value="{{ appraisal_date.isoformat() }}"></label>
-  <button type="submit">Update</button>
+  <button type="button" onclick="window.print()">{{ t('Print / Save as PDF', '打印 / 另存为 PDF') }}</button>
+  <label>{{ t('Appraisal Date', '考核日期') }} <input type="date" name="appraisal_date" value="{{ appraisal_date.isoformat() }}"></label>
+  <button type="submit">{{ t('Update', '更新') }}</button>
+  {% if zh %}<input type="hidden" name="lang" value="zh">{% endif %}
+  <span><a class="lang{% if not zh %} on{% endif %}" href="{{ en_url }}">English</a>
+  <a class="lang{% if zh %} on{% endif %}" href="{{ zh_url }}">中文</a></span>
 </form>
 
 <div class="letterhead">
@@ -99,58 +107,67 @@
   <hr>
 </div>
 
-<div class="confidential">PRIVATE &amp; CONFIDENTIAL</div>
-<h2 class="form-title">PERFORMANCE APPRAISAL FORM</h2>
+<div class="confidential">{{ t('PRIVATE & CONFIDENTIAL', '机密文件') }}</div>
+<h2 class="form-title">{{ t('PERFORMANCE APPRAISAL FORM', '绩效考核表') }}</h2>
 
 <div class="purpose-row">
-  {% for pname in ["Confirmation", "Promotion", "Increment", "Bonus", "Assessment"] %}
-  <span><span class="box">{% if (ap.purpose if ap else "Confirmation") == pname %}&#10003;{% endif %}</span>{{ pname }}</span>
+  {% for pname, pcn in [("Confirmation", "转正"), ("Promotion", "晋升"), ("Increment", "加薪"), ("Bonus", "奖金"), ("Assessment", "考评")] %}
+  <span><span class="box">{% if (ap.purpose if ap else "Confirmation") == pname %}&#10003;{% endif %}</span>{{ t(pname, pcn) }}</span>
   {% endfor %}
 </div>
 
-<h3 class="section">Employment Information (Filled by HR &amp; Administration Department)</h3>
+<h3 class="section">{{ t('Employment Information (Filled by HR & Administration Department)', '员工资料（由人事行政部填写）') }}</h3>
 <table class="grid">
-  <tr><td class="label">Name</td><td>{{ emp.full_name }}</td>
-      <td class="label">Date Of Confirmation</td><td>{{ emp.confirmation_date or emp.probation_end_date or "-" }}{% if not emp.confirmation_date and emp.probation_end_date %} (due){% endif %}</td></tr>
-  <tr><td class="label">Emp. No.</td><td>{{ emp.emp_id }}</td>
-      <td class="label">Date Of Last Increment</td><td>&nbsp;</td></tr>
-  <tr><td class="label">Position</td><td>{{ emp.position or "-" }}</td>
-      <td class="label">Date Of Last Promotion</td><td>&nbsp;</td></tr>
-  <tr><td class="label">Department</td><td>{{ emp.department or "-" }}</td>
-      <td class="label">Date Of Last Adjustment / Bonus</td><td>&nbsp;</td></tr>
-  <tr><td class="label">Date Joined</td><td>{{ emp.date_joined or "-" }}</td>
-      <td class="label">Date Of Transferred/Redesigned</td><td>&nbsp;</td></tr>
+  <tr><td class="label">{{ t('Name', '姓名') }}</td><td>{{ emp.full_name }}</td>
+      <td class="label">{{ t('Date Of Confirmation', '转正日期') }}</td><td>{{ emp.confirmation_date or emp.probation_end_date or "-" }}{% if not emp.confirmation_date and emp.probation_end_date %}{{ t(' (due)', '（待确认）') }}{% endif %}</td></tr>
+  <tr><td class="label">{{ t('Emp. No.', '员工编号') }}</td><td>{{ emp.emp_id }}</td>
+      <td class="label">{{ t('Date Of Last Increment', '上次加薪日期') }}</td><td>&nbsp;</td></tr>
+  <tr><td class="label">{{ t('Position', '职位') }}</td><td>{{ emp.position or "-" }}</td>
+      <td class="label">{{ t('Date Of Last Promotion', '上次晋升日期') }}</td><td>&nbsp;</td></tr>
+  <tr><td class="label">{{ t('Department', '部门') }}</td><td>{{ emp.department or "-" }}</td>
+      <td class="label">{{ t('Date Of Last Adjustment / Bonus', '上次调薪/奖金日期') }}</td><td>&nbsp;</td></tr>
+  <tr><td class="label">{{ t('Date Joined', '入职日期') }}</td><td>{{ emp.date_joined or "-" }}</td>
+      <td class="label">{{ t('Date Of Transferred/Redesigned', '调动/改任日期') }}</td><td>&nbsp;</td></tr>
 </table>
 
-<h3 class="section">Leave &amp; Discipline Records (Filled by HR &amp; Administration Department)</h3>
+<h3 class="section">{{ t('Leave & Discipline Records (Filled by HR & Administration Department)', '请假与纪律记录（由人事行政部填写）') }}</h3>
 <table class="grid">
-  <tr><td class="label">Record From</td><td>{{ record_from or "-" }}</td>
-      <td class="label">To</td><td>{{ appraisal_date.isoformat() }}</td></tr>
+  <tr><td class="label">{{ t('Record From', '记录起始日') }}</td><td>{{ record_from or "-" }}</td>
+      <td class="label">{{ t('To', '截止日') }}</td><td>{{ appraisal_date.isoformat() }}</td></tr>
 </table>
 <table class="grid">
-  <tr><th>Factors</th><th>Days Taken</th><th>Disciplinary Action</th><th>Records</th></tr>
-  <tr><td class="factor">Medical Leave</td><td style="text-align:center;">{{ leave_totals.mc_days }}</td><td>Warning Letter</td><td>&nbsp;</td></tr>
-  <tr><td class="factor">Unpaid Leave</td><td style="text-align:center;">{{ leave_totals.ul_days }}</td><td>Domestic Inquiry</td><td>&nbsp;</td></tr>
-  <tr><td class="factor">Absent</td><td style="text-align:center;">{{ leave_totals.absent_days }}</td><td>Late In</td><td>&nbsp;</td></tr>
+  <tr><th>{{ t('Factors', '项目') }}</th><th>{{ t('Days Taken', '天数') }}</th><th>{{ t('Disciplinary Action', '纪律处分') }}</th><th>{{ t('Records', '记录') }}</th></tr>
+  <tr><td class="factor">{{ t('Medical Leave', '病假') }}</td><td style="text-align:center;">{{ leave_totals.mc_days }}</td><td>{{ t('Warning Letter', '警告信') }}</td><td>&nbsp;</td></tr>
+  <tr><td class="factor">{{ t('Unpaid Leave', '无薪假') }}</td><td style="text-align:center;">{{ leave_totals.ul_days }}</td><td>{{ t('Domestic Inquiry', '内部聆讯') }}</td><td>&nbsp;</td></tr>
+  <tr><td class="factor">{{ t('Absent', '旷工') }}</td><td style="text-align:center;">{{ leave_totals.absent_days }}</td><td>{{ t('Late In', '迟到') }}</td><td>&nbsp;</td></tr>
 </table>
 
-<h3 class="section">Appraisal Factors (Completed by Immediate Superior)</h3>
+<h3 class="section">{{ t('Appraisal Factors (Completed by Immediate Superior)', '考核项目（由直属上司填写）') }}</h3>
 <table class="grid rating">
   <thead>
-    <tr><th rowspan="2" style="width:28%;">Factors</th><th colspan="5">Rating</th><th rowspan="2">Score</th></tr>
-    <tr><th>1<br>Poor</th><th>2<br>Fair</th><th>3<br>Average</th><th>4<br>Good</th><th>5<br>Excellent</th></tr>
+    <tr><th rowspan="2" style="width:28%;">{{ t('Factors', '项目') }}</th><th colspan="5">{{ t('Rating', '评分') }}</th><th rowspan="2">{{ t('Score', '得分') }}</th></tr>
+    <tr><th>1<br>{{ t('Poor', '差') }}</th><th>2<br>{{ t('Fair', '尚可') }}</th><th>3<br>{{ t('Average', '一般') }}</th><th>4<br>{{ t('Good', '良好') }}</th><th>5<br>{{ t('Excellent', '优秀') }}</th></tr>
   </thead>
   <tbody>
+    {% set cn_names = {
+      "Behavior": "行为表现", "Job Performance": "工作表现", "Knowledge": "知识", "Skills": "技能",
+      "Attitude": "工作态度", "Attendance": "出勤", "Punctuality": "守时", "Discipline": "纪律", "Integrity/Honesty": "诚信",
+      "Commitment": "责任心", "Cooperation &amp; Team Work": "合作与团队精神", "Dependability &amp; Adaptability": "可靠性与适应能力",
+      "Initiative": "主动性", "Potentiality": "发展潜力", "Quality Of Work": "工作质量",
+      "House Keeping (5S)": "现场管理（5S）", "Safety, Health &amp; Environment": "安全、健康与环境",
+      "Communication": "沟通能力", "Decision Making": "决策能力", "Planning &amp; Organizing Ability": "计划与组织能力",
+      "Problem Solving": "解决问题能力", "Supervision / Leadership": "督导/领导能力", "Time Management": "时间管理",
+    } %}
     {% for category, factors in [
       ("Behavior", ["Attitude", "Attendance", "Punctuality", "Discipline", "Integrity/Honesty"]),
       ("Job Performance", ["Commitment", "Cooperation &amp; Team Work", "Dependability &amp; Adaptability", "Initiative", "Potentiality", "Quality Of Work"]),
       ("Knowledge", ["House Keeping (5S)", "Safety, Health &amp; Environment"]),
       ("Skills", ["Communication", "Decision Making", "Planning &amp; Organizing Ability", "Problem Solving", "Supervision / Leadership", "Time Management"]),
     ] %}
-    <tr><td class="cat-header" colspan="7">{{ category }}</td></tr>
+    <tr><td class="cat-header" colspan="7">{{ t(category, cn_names[category]) }}</td></tr>
     {% for f in factors %}
     <tr>
-      <td class="factor">{{ f|safe }}</td>
+      <td class="factor">{{ (cn_names[f] if zh else f)|safe }}</td>
       {% set fname = f|replace("&amp;", "&") %}
       {% set sc = ratings.get(fname) %}
       {% for n in [1, 2, 3, 4, 5] %}
@@ -160,30 +177,30 @@
     </tr>
     {% endfor %}
     {% endfor %}
-    <tr><td colspan="6" style="text-align:right; font-weight:700;">Total Points Scored</td><td class="score-cell">{% if ap %}{{ '%g'|format(ap.total_score) }}{% else %}&nbsp;{% endif %}</td></tr>
+    <tr><td colspan="6" style="text-align:right; font-weight:700;">{{ t('Total Points Scored', '总得分') }}</td><td class="score-cell">{% if ap %}{{ '%g'|format(ap.total_score) }}{% else %}&nbsp;{% endif %}</td></tr>
   </tbody>
 </table>
 
 <div class="keep-together">
-<h3 class="section" style="margin-top:14px;">Overall Evaluation Of Employee <span style="font-weight:400; text-transform:none;">(Please tick (&#10003;) in the appropriate box.)</span></h3>
+<h3 class="section" style="margin-top:14px;">{{ t('Overall Evaluation Of Employee', '员工总体评价') }} <span style="font-weight:400; text-transform:none;">{{ t('(Please tick (✓) in the appropriate box.)', '（请在适当的方格内打勾 ✓）') }}</span></h3>
 <table class="band-table">
   <tr>
-    {% for label, points in [("Excellent", "86-100"), ("Good", "66-85"), ("Average", "51-65"), ("Fair", "36-50"), ("Poor", "01-35")] %}
-    <td style="text-align:center; white-space:nowrap;"><span class="box" style="display:inline-block; width:11px; height:11px; border:1px solid #333; vertical-align:-1px; margin-right:4px; text-align:center; font-size:10px; line-height:11px;">{% if ap and ap.overall_band == label %}&#10003;{% endif %}</span>{{ label }} ({{ points }})</td>
+    {% for label, cn, points in [("Excellent", "优秀", "86-100"), ("Good", "良好", "66-85"), ("Average", "一般", "51-65"), ("Fair", "尚可", "36-50"), ("Poor", "差", "01-35")] %}
+    <td style="text-align:center; white-space:nowrap;"><span class="box" style="display:inline-block; width:11px; height:11px; border:1px solid #333; vertical-align:-1px; margin-right:4px; text-align:center; font-size:10px; line-height:11px;">{% if ap and ap.overall_band == label %}&#10003;{% endif %}</span>{{ t(label, cn) }} ({{ points }})</td>
     {% endfor %}
   </tr>
 </table>
 </div>
 
 <div class="page-break"></div>
-<h3 class="section">Comments</h3>
-<p style="font-weight:600; margin:4px 0 6px;">What are your recommendation with regard to the employee's future in the organization? (Please tick &#10003;)</p>
-<div class="tick-row"><span class="box">{% if ap and ap.rec_advancement == "Y" %}&#10003;{% endif %}</span>a) Employee will qualify for advancement in higher level or responsibilities.</div>
-<div class="tick-row"><span class="box">{% if ap and ap.rec_not_yet_ready == "Y" %}&#10003;{% endif %}</span>b) Employee has not yet demonstrated the level of service required.</div>
-<div class="tick-row"><span class="box">{% if ap and ap.rec_better_suited == "Y" %}&#10003;{% endif %}</span>c) Employee is better suited for another type of work.</div>
-<div class="tick-row"><span class="box">{% if ap and ap.rec_training_required == "Y" %}&#10003;{% endif %}</span>d) Training is required.</div>
+<h3 class="section">{{ t('Comments', '评语') }}</h3>
+<p style="font-weight:600; margin:4px 0 6px;">{{ t('What are your recommendation with regard to the employee\'s future in the organization? (Please tick ✓)', '您对该员工在公司的前途有何建议？（请打勾 ✓）') }}</p>
+<div class="tick-row"><span class="box">{% if ap and ap.rec_advancement == "Y" %}&#10003;{% endif %}</span>{{ t('a) Employee will qualify for advancement in higher level or responsibilities.', 'a) 该员工有资格晋升至更高职级或承担更多职责。') }}</div>
+<div class="tick-row"><span class="box">{% if ap and ap.rec_not_yet_ready == "Y" %}&#10003;{% endif %}</span>{{ t('b) Employee has not yet demonstrated the level of service required.', 'b) 该员工尚未达到所要求的工作水平。') }}</div>
+<div class="tick-row"><span class="box">{% if ap and ap.rec_better_suited == "Y" %}&#10003;{% endif %}</span>{{ t('c) Employee is better suited for another type of work.', 'c) 该员工更适合其他类型的工作。') }}</div>
+<div class="tick-row"><span class="box">{% if ap and ap.rec_training_required == "Y" %}&#10003;{% endif %}</span>{{ t('d) Training is required.', 'd) 需要培训。') }}</div>
 
-<p style="font-weight:600; margin:14px 0 4px;">Comments By Immediate Superior:</p>
+<p style="font-weight:600; margin:14px 0 4px;">{{ t('Comments By Immediate Superior:', '直属上司评语：') }}</p>
 {% if ap and ap.comments %}
 <div style="white-space:pre-wrap; border-bottom:1px solid #333; min-height:90px; padding:4px 2px;">{{ ap.comments }}</div>
 {% else %}
@@ -191,62 +208,62 @@
 {% endif %}
 
 <div class="sig-grid">
-  <div class="sig-block"><div class="role">Appraised by</div>Supervisor / Section Head / Manager / Director
-    <div class="line">Name: {{ ap_supervisor }}</div>
-    <div class="line" style="margin-top:16px;">Position:</div>
-    <div class="line" style="margin-top:16px;">Date: {{ ap.appraisal_date if ap else "" }}</div>
+  <div class="sig-block"><div class="role">{{ t('Appraised by', '考核人') }}</div>{{ t('Supervisor / Section Head / Manager / Director', '主管 / 组长 / 经理 / 董事') }}
+    <div class="line">{{ t('Name:', '姓名：') }} {{ ap_supervisor }}</div>
+    <div class="line" style="margin-top:16px;">{{ t('Position:', '职位：') }}</div>
+    <div class="line" style="margin-top:16px;">{{ t('Date:', '日期：') }} {{ ap.appraisal_date if ap else "" }}</div>
   </div>
-  <div class="sig-block"><div class="role">Reviewed by</div>Manager / Director / Managing Director
-    <div class="line">Name:</div>
-    <div class="line" style="margin-top:16px;">Position:</div>
-    <div class="line" style="margin-top:16px;">Date:</div>
+  <div class="sig-block"><div class="role">{{ t('Reviewed by', '复核人') }}</div>{{ t('Manager / Director / Managing Director', '经理 / 董事 / 董事总经理') }}
+    <div class="line">{{ t('Name:', '姓名：') }}</div>
+    <div class="line" style="margin-top:16px;">{{ t('Position:', '职位：') }}</div>
+    <div class="line" style="margin-top:16px;">{{ t('Date:', '日期：') }}</div>
   </div>
 </div>
 
-<p style="font-weight:600; margin:16px 0 4px;">Comments By Job Holder:</p>
-<p style="margin:0 0 6px;">We have discussed the contents of this Performance Appraisal Form.</p>
+<p style="font-weight:600; margin:16px 0 4px;">{{ t('Comments By Job Holder:', '员工本人意见：') }}</p>
+<p style="margin:0 0 6px;">{{ t('We have discussed the contents of this Performance Appraisal Form.', '我们已就本绩效考核表的内容进行了讨论。') }}</p>
 <div class="comment-lines big"><div class="line"></div><div class="line"></div><div class="line"></div><div class="line"></div></div>
 
 <div class="sig-grid">
-  <div class="sig-block"><div class="role">Accepted by</div>Job Holder
-    <div class="line">Name: {{ emp.full_name }}</div>
-    <div class="line" style="margin-top:16px;">Position: {{ emp.position or "" }}</div>
-    <div class="line" style="margin-top:16px;">Date:</div>
+  <div class="sig-block"><div class="role">{{ t('Accepted by', '确认人') }}</div>{{ t('Job Holder', '员工本人') }}
+    <div class="line">{{ t('Name:', '姓名：') }} {{ emp.full_name }}</div>
+    <div class="line" style="margin-top:16px;">{{ t('Position:', '职位：') }} {{ emp.position or "" }}</div>
+    <div class="line" style="margin-top:16px;">{{ t('Date:', '日期：') }}</div>
   </div>
 </div>
 
-<p style="font-weight:600; margin:16px 0 4px;">Final Comments By HR &amp; Administration Department And Higher Authority:</p>
+<p style="font-weight:600; margin:16px 0 4px;">{{ t('Final Comments By HR & Administration Department And Higher Authority:', '人事行政部及上级主管最终意见：') }}</p>
 <div class="comment-lines"><div class="line"></div><div class="line"></div></div>
 
 <div class="sig-grid">
-  <div class="sig-block"><div class="role">Verified by</div>HR &amp; Administration Department
-    <div class="line">Name:</div>
-    <div class="line" style="margin-top:16px;">Position:</div>
-    <div class="line" style="margin-top:16px;">Date:</div>
+  <div class="sig-block"><div class="role">{{ t('Verified by', '审核人') }}</div>{{ t('HR & Administration Department', '人事行政部') }}
+    <div class="line">{{ t('Name:', '姓名：') }}</div>
+    <div class="line" style="margin-top:16px;">{{ t('Position:', '职位：') }}</div>
+    <div class="line" style="margin-top:16px;">{{ t('Date:', '日期：') }}</div>
   </div>
 </div>
 
 <div class="page-break"></div>
-<h3 class="section">Recommendation By Immediate Superior (Manager/Director)</h3>
+<h3 class="section">{{ t('Recommendation By Immediate Superior (Manager/Director)', '直属上司建议（经理/董事）') }}</h3>
 <table class="grid">
-  <tr><th>Factors</th><th>Please Tick (&#10003;)</th><th>Effective Date</th><th>Location</th><th>Section / Department</th><th>New Position</th></tr>
-  <tr><td class="factor">To Confirm</td><td style="text-align:center;"><span class="box"></span></td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
-  <tr><td class="factor">To Promote</td><td style="text-align:center;"><span class="box"></span></td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
-  <tr><td class="factor">To Transfer</td><td style="text-align:center;"><span class="box"></span></td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
-  <tr><td class="factor">To Redesignate</td><td style="text-align:center;"><span class="box"></span></td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
-  <tr><td class="factor">To Terminate</td><td style="text-align:center;"><span class="box"></span></td><td colspan="2">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;) Days Pay In Lieu</td><td colspan="2">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;) Months Pay In Lieu</td></tr>
-  <tr><td class="factor">To Extend Probation</td><td style="text-align:center;"><span class="box"></span></td><td colspan="4">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;) Months</td></tr>
+  <tr><th>{{ t('Factors', '项目') }}</th><th>{{ t('Please Tick (✓)', '请打勾（✓）') }}</th><th>{{ t('Effective Date', '生效日期') }}</th><th>{{ t('Location', '地点') }}</th><th>{{ t('Section / Department', '科室 / 部门') }}</th><th>{{ t('New Position', '新职位') }}</th></tr>
+  <tr><td class="factor">{{ t('To Confirm', '转正') }}</td><td style="text-align:center;"><span class="box"></span></td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+  <tr><td class="factor">{{ t('To Promote', '晋升') }}</td><td style="text-align:center;"><span class="box"></span></td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+  <tr><td class="factor">{{ t('To Transfer', '调动') }}</td><td style="text-align:center;"><span class="box"></span></td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+  <tr><td class="factor">{{ t('To Redesignate', '改任') }}</td><td style="text-align:center;"><span class="box"></span></td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+  <tr><td class="factor">{{ t('To Terminate', '终止聘用') }}</td><td style="text-align:center;"><span class="box"></span></td><td colspan="2">{% if zh %}代通知金（&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;）天{% else %}(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;) Days Pay In Lieu{% endif %}</td><td colspan="2">{% if zh %}代通知金（&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;）个月{% else %}(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;) Months Pay In Lieu{% endif %}</td></tr>
+  <tr><td class="factor">{{ t('To Extend Probation', '延长试用期') }}</td><td style="text-align:center;"><span class="box"></span></td><td colspan="4">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;) {{ t('Months', '个月') }}</td></tr>
 </table>
 
-<p style="font-weight:600; margin:10px 0 4px;">Recommend For Training (Type Of Course):</p>
+<p style="font-weight:600; margin:10px 0 4px;">{{ t('Recommend For Training (Type Of Course):', '建议培训（课程类别）：') }}</p>
 <div class="comment-lines">
   <div class="line">1)</div><div class="line">2)</div><div class="line">3)</div><div class="line">4)</div>
 </div>
 
 <table class="grid" style="margin-top:10px;">
-  <tr><th>Factors</th><th>Current Salary</th><th>Allowance</th><th>Increased Salary</th><th>New Salary</th></tr>
-  {% for label in ["Confirmation", "Promotion", "Increment", "Adjustment", "Transferred", "Redesignation"] %}
-  <tr><td class="factor">{{ label }}</td>
+  <tr><th>{{ t('Factors', '项目') }}</th><th>{{ t('Current Salary', '现有薪金') }}</th><th>{{ t('Allowance', '津贴') }}</th><th>{{ t('Increased Salary', '加薪额') }}</th><th>{{ t('New Salary', '新薪金') }}</th></tr>
+  {% for label, cn in [("Confirmation", "转正"), ("Promotion", "晋升"), ("Increment", "加薪"), ("Adjustment", "调薪"), ("Transferred", "调动"), ("Redesignation", "改任")] %}
+  <tr><td class="factor">{{ t(label, cn) }}</td>
     <td>RM <input type="number" step="0.01" class="salary-input" id="rec_cur_{{ loop.index }}" value="{{ "%.2f"|format((ap.current_salary if ap and ap.current_salary else emp.basic_salary) or 0) if label == "Confirmation" else "" }}" oninput="calcNewSalary('rec', {{ loop.index }})"></td>
     <td>RM&nbsp;</td>
     <td>RM <input type="number" step="0.01" class="salary-input" id="rec_inc_{{ loop.index }}" value="{{ "%.2f"|format(ap.increment_amount) if ap and label == "Confirmation" and ap.increment_amount else "" }}" oninput="calcNewSalary('rec', {{ loop.index }})"></td>
@@ -256,28 +273,28 @@
 </table>
 
 <div class="sig-grid">
-  <div class="sig-block"><div class="role">Recommended by</div>Supervisor / Section Head / Manager / Director
-    <div class="line">Name:</div>
-    <div class="line" style="margin-top:16px;">Position:</div>
-    <div class="line" style="margin-top:16px;">Date:</div>
+  <div class="sig-block"><div class="role">{{ t('Recommended by', '推荐人') }}</div>{{ t('Supervisor / Section Head / Manager / Director', '主管 / 组长 / 经理 / 董事') }}
+    <div class="line">{{ t('Name:', '姓名：') }}</div>
+    <div class="line" style="margin-top:16px;">{{ t('Position:', '职位：') }}</div>
+    <div class="line" style="margin-top:16px;">{{ t('Date:', '日期：') }}</div>
   </div>
 </div>
 
-<h3 class="section">For HR &amp; Administration Department Use Only</h3>
+<h3 class="section">{{ t('For HR & Administration Department Use Only', '人事行政部专用') }}</h3>
 <table class="grid">
-  <tr><th>Factors</th><th>Please Tick (&#10003;)</th><th>Effective Date</th><th>Location</th><th>Section / Department</th><th>New Position</th></tr>
-  <tr><td class="factor">To Confirm</td><td style="text-align:center;"><span class="box"></span></td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
-  <tr><td class="factor">To Promote</td><td style="text-align:center;"><span class="box"></span></td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
-  <tr><td class="factor">To Transfer</td><td style="text-align:center;"><span class="box"></span></td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
-  <tr><td class="factor">To Redesignate</td><td style="text-align:center;"><span class="box"></span></td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
-  <tr><td class="factor">To Terminate</td><td style="text-align:center;"><span class="box"></span></td><td colspan="2">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;) Days Pay In Lieu</td><td colspan="2">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;) Months Pay In Lieu</td></tr>
-  <tr><td class="factor">To Extend Probation</td><td style="text-align:center;"><span class="box"></span></td><td colspan="4">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;) Months</td></tr>
+  <tr><th>{{ t('Factors', '项目') }}</th><th>{{ t('Please Tick (✓)', '请打勾（✓）') }}</th><th>{{ t('Effective Date', '生效日期') }}</th><th>{{ t('Location', '地点') }}</th><th>{{ t('Section / Department', '科室 / 部门') }}</th><th>{{ t('New Position', '新职位') }}</th></tr>
+  <tr><td class="factor">{{ t('To Confirm', '转正') }}</td><td style="text-align:center;"><span class="box"></span></td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+  <tr><td class="factor">{{ t('To Promote', '晋升') }}</td><td style="text-align:center;"><span class="box"></span></td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+  <tr><td class="factor">{{ t('To Transfer', '调动') }}</td><td style="text-align:center;"><span class="box"></span></td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+  <tr><td class="factor">{{ t('To Redesignate', '改任') }}</td><td style="text-align:center;"><span class="box"></span></td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+  <tr><td class="factor">{{ t('To Terminate', '终止聘用') }}</td><td style="text-align:center;"><span class="box"></span></td><td colspan="2">{% if zh %}代通知金（&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;）天{% else %}(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;) Days Pay In Lieu{% endif %}</td><td colspan="2">{% if zh %}代通知金（&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;）个月{% else %}(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;) Months Pay In Lieu{% endif %}</td></tr>
+  <tr><td class="factor">{{ t('To Extend Probation', '延长试用期') }}</td><td style="text-align:center;"><span class="box"></span></td><td colspan="4">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;) {{ t('Months', '个月') }}</td></tr>
 </table>
 
 <table class="grid" style="margin-top:10px;">
-  <tr><th>Factors</th><th>Current Salary</th><th>Allowance</th><th>Increased Salary</th><th>New Salary</th></tr>
-  {% for label in ["Confirmation", "Promotion", "Increment", "Adjustment", "Transferred", "Redesignation"] %}
-  <tr><td class="factor">{{ label }}</td>
+  <tr><th>{{ t('Factors', '项目') }}</th><th>{{ t('Current Salary', '现有薪金') }}</th><th>{{ t('Allowance', '津贴') }}</th><th>{{ t('Increased Salary', '加薪额') }}</th><th>{{ t('New Salary', '新薪金') }}</th></tr>
+  {% for label, cn in [("Confirmation", "转正"), ("Promotion", "晋升"), ("Increment", "加薪"), ("Adjustment", "调薪"), ("Transferred", "调动"), ("Redesignation", "改任")] %}
+  <tr><td class="factor">{{ t(label, cn) }}</td>
     <td>RM <input type="number" step="0.01" class="salary-input" id="hr_cur_{{ loop.index }}" value="{{ "%.2f"|format(emp.basic_salary or 0) if label == "Confirmation" else "" }}" oninput="calcNewSalary('hr', {{ loop.index }})"></td>
     <td>RM&nbsp;</td>
     <td>RM <input type="number" step="0.01" class="salary-input" id="hr_inc_{{ loop.index }}" oninput="calcNewSalary('hr', {{ loop.index }})"></td>
@@ -287,18 +304,18 @@
 </table>
 
 <table class="grid" style="margin-top:10px;">
-  <tr><td class="label">Previous Year Bonus Interim</td><td>Months&nbsp;</td>
-      <td class="label">Previous Year End Bonus</td><td>Months&nbsp;</td></tr>
-  <tr><td class="label">Current Year Bonus Interim</td><td>Months&nbsp;</td>
-      <td class="label">Current Year End Bonus</td><td>Months&nbsp;</td></tr>
+  <tr><td class="label">{{ t('Previous Year Bonus Interim', '上一年度期中奖金') }}</td><td>{{ t('Months', '个月') }}&nbsp;</td>
+      <td class="label">{{ t('Previous Year End Bonus', '上一年度年终奖金') }}</td><td>{{ t('Months', '个月') }}&nbsp;</td></tr>
+  <tr><td class="label">{{ t('Current Year Bonus Interim', '本年度期中奖金') }}</td><td>{{ t('Months', '个月') }}&nbsp;</td>
+      <td class="label">{{ t('Current Year End Bonus', '本年度年终奖金') }}</td><td>{{ t('Months', '个月') }}&nbsp;</td></tr>
 </table>
 
-<h3 class="section">Authorization</h3>
+<h3 class="section">{{ t('Authorization', '批准') }}</h3>
 <div class="sig-grid">
-  <div class="sig-block"><div class="role">Approved by</div>Director
-    <div class="line">Name:</div>
-    <div class="line" style="margin-top:16px;">Position:</div>
-    <div class="line" style="margin-top:16px;">Date:</div>
+  <div class="sig-block"><div class="role">{{ t('Approved by', '批准人') }}</div>{{ t('Director', '董事') }}
+    <div class="line">{{ t('Name:', '姓名：') }}</div>
+    <div class="line" style="margin-top:16px;">{{ t('Position:', '职位：') }}</div>
+    <div class="line" style="margin-top:16px;">{{ t('Date:', '日期：') }}</div>
   </div>
 </div>
 

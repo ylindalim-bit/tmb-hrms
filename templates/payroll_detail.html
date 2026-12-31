@@ -150,7 +150,7 @@
   <div class="formula-row"><span class="label">Months Remaining in Year (incl. this one)</span><span class="val">{{ r.pcb_breakdown.months_remaining }}</span></div>
   <div class="formula-row"><span class="expr">Estimated Annual Remuneration = YTD Gross + (Gross Pay &times; Months Remaining)</span><span class="val">RM {{ "%.2f"|format(r.pcb_breakdown.est_annual_remun) }}</span></div>
   <div class="formula-row"><span class="label">EPF Relief (capped)</span><span class="val">RM {{ "%.2f"|format(r.pcb_breakdown.epf_relief) }}</span></div>
-  <div class="formula-row"><span class="label">SOCSO+EIS Relief (capped)</span><span class="val">RM {{ "%.2f"|format(r.pcb_breakdown.socso_eis_relief) }}</span></div>
+  <div class="formula-row"><span class="label">SOCSO+EIS Relief (capped{% if year > 2026 or (year == 2026 and month == 12) %}; paid this year up to this month{% endif %})</span><span class="val">RM {{ "%.2f"|format(r.pcb_breakdown.socso_eis_relief) }}</span></div>
   <div class="formula-row"><span class="label">Spouse/Child Relief (if TP1 submitted)</span><span class="val">RM {{ "%.2f"|format(r.pcb_breakdown.spouse_child_relief) }}</span></div>
   <div class="formula-row"><span class="expr">Chargeable Income = Est. Annual Remun. &minus; Individual Relief &minus; EPF Relief &minus; SOCSO/EIS Relief &minus; Spouse/Child Relief</span><span class="val">RM {{ "%.2f"|format(r.pcb_breakdown.chargeable_income) }}</span></div>
   <div class="formula-row"><span class="expr">Tax Bracket: from RM {{ "%.2f"|format(r.pcb_breakdown.bracket_income_from) }} @ {{ "%.1f"|format(r.pcb_breakdown.bracket_rate * 100) }}%, base tax RM {{ "%.2f"|format(r.pcb_breakdown.bracket_base_tax) }}</span></div>

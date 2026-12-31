@@ -266,7 +266,8 @@ def calc_hrd_levy(gross_pay, registered, rate):
 def calc_pcb(month_index, current_gross, current_epf_employee, current_socso_eis_employee,
              ytd_gross, ytd_epf_employee, ytd_pcb_this_employer,
              tax_category, children_full, children_half, tp1_submitted, zakat_ytd,
-             pcb_brackets, pcb_constants, children_study_full=0, children_study_half=0):
+             pcb_brackets, pcb_constants, children_study_full=0, children_study_half=0,
+             ytd_socso_eis=None):
     """
     'PCB Inputs & YTD' columns I-T: LHDN Computerised Calculation Method for
     NORMAL monthly remuneration only (not one-off bonuses).
@@ -278,8 +279,13 @@ def calc_pcb(month_index, current_gross, current_epf_employee, current_socso_eis
         ytd_epf_employee + current_epf_employee * months_remaining,
         pcb_constants["epf_relief_cap"],
     )  # O
+    # LHDN counts SOCSO/EIS actually paid: earlier months (sum LP) plus this
+    # month (LP1), with no projection of future months. ytd_socso_eis=None
+    # keeps the older projection for months before SOCSO_EIS_YTD_RULE_FROM.
     socso_eis_relief = min(
-        current_socso_eis_employee * months_remaining,
+        current_socso_eis_employee * months_remaining
+        if ytd_socso_eis is None
+        else ytd_socso_eis + current_socso_eis_employee,
         pcb_constants["socso_eis_relief_cap"],
     )  # P
 
@@ -349,6 +355,9 @@ def calc_pcb(month_index, current_gross, current_epf_employee, current_socso_eis
 # for more than 2 weeks in one go, the overseas incentive is prorated - cut by 1/(days in month)
 # for every UL day that falls inside that long leave. Short UL stays at the full incentive.
 OVERSEA_UL_RULE_FROM = (2026, 10)
+# PCB SOCSO/EIS relief by LHDN's formula starts here. Earlier months were
+# already paid on the old method, so they keep calculating the same way.
+SOCSO_EIS_YTD_RULE_FROM = (2026, 12)
 OVERSEA_UL_LONG_DAYS = 14          # "more than 2 weeks" = more than 14 calendar days in a row
 OVERSEA_UL_GAP_DAYS = 3            # ranges <= 3 days apart (a weekend) are one continuous leave
 
@@ -626,7 +635,16 @@ def calculate_payroll(conn: sqlite3.Connection, emp_id: str, year: int, month: i
     tp3_epf = (tax_profile["tp3_prior_epf_employee"] or 0) if tax_profile else 0
     tp3_pcb = (tax_profile["tp3_prior_pcb"] or 0) if tax_profile else 0
 
+    ytd_socso_eis = None
+    if (year, month) >= SOCSO_EIS_YTD_RULE_FROM:
+        ytd_socso_eis = conn.execute(
+            """SELECT COALESCE(SUM(COALESCE(socso_employee,0) + COALESCE(eis_employee,0)),0)
+               FROM payroll_runs WHERE emp_id=? AND year=? AND month<?""",
+            (emp_id, year, month),
+        ).fetchone()[0]
+
     pcb_breakdown = calc_pcb(
+        ytd_socso_eis=ytd_socso_eis,
         month_index=month,
         current_gross=gross_pay,
         current_epf_employee=epf_employee,

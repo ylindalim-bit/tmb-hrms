@@ -14626,6 +14626,35 @@ APPRAISAL_CATEGORIES = [
 ]
 APPRAISAL_FACTORS = [f for _, factors in APPRAISAL_CATEGORIES for f in factors]
 APPRAISAL_PURPOSES = ["Confirmation", "Promotion", "Increment", "Bonus", "Assessment"]
+# Chinese wording shown on the appraisal form pages (stored values stay in English)
+APPRAISAL_CN = {
+    "Behavior": "行为表现",
+    "Job Performance": "工作表现",
+    "Knowledge": "知识",
+    "Skills": "技能",
+    "Attitude": "工作态度",
+    "Attendance": "出勤",
+    "Punctuality": "守时",
+    "Discipline": "纪律",
+    "Integrity/Honesty": "诚信",
+    "Commitment": "责任心",
+    "Cooperation & Team Work": "合作与团队精神",
+    "Dependability & Adaptability": "可靠性与适应能力",
+    "Initiative": "主动性",
+    "Potentiality": "发展潜力",
+    "Quality Of Work": "工作质量",
+    "House Keeping (5S)": "现场管理（5S）",
+    "Safety, Health & Environment": "安全、健康与环境",
+    "Communication": "沟通能力",
+    "Decision Making": "决策能力",
+    "Planning & Organizing Ability": "计划与组织能力",
+    "Problem Solving": "解决问题能力",
+    "Supervision / Leadership": "督导/领导能力",
+    "Time Management": "时间管理",
+    "Confirmation": "转正", "Promotion": "晋升", "Increment": "加薪", "Bonus": "奖金", "Assessment": "考评",
+    "Excellent": "优秀", "Good": "良好", "Average": "一般", "Fair": "尚可", "Poor": "差",
+}
+app.jinja_env.globals["APPRAISAL_CN"] = APPRAISAL_CN
 # Matches confirmation_appraisal.html's band table exactly (percentage of max score).
 APPRAISAL_BANDS = [(86, "Excellent"), (66, "Good"), (51, "Average"), (36, "Fair"), (0, "Poor")]
 

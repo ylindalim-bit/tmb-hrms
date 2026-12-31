@@ -149,25 +149,16 @@
     <tr><th>1<br>{{ t('Poor', '差') }}</th><th>2<br>{{ t('Fair', '尚可') }}</th><th>3<br>{{ t('Average', '一般') }}</th><th>4<br>{{ t('Good', '良好') }}</th><th>5<br>{{ t('Excellent', '优秀') }}</th></tr>
   </thead>
   <tbody>
-    {% set cn_names = {
-      "Behavior": "行为表现", "Job Performance": "工作表现", "Knowledge": "知识", "Skills": "技能",
-      "Attitude": "工作态度", "Attendance": "出勤", "Punctuality": "守时", "Discipline": "纪律", "Integrity/Honesty": "诚信",
-      "Commitment": "责任心", "Cooperation &amp; Team Work": "合作与团队精神", "Dependability &amp; Adaptability": "可靠性与适应能力",
-      "Initiative": "主动性", "Potentiality": "发展潜力", "Quality Of Work": "工作质量",
-      "House Keeping (5S)": "现场管理（5S）", "Safety, Health &amp; Environment": "安全、健康与环境",
-      "Communication": "沟通能力", "Decision Making": "决策能力", "Planning &amp; Organizing Ability": "计划与组织能力",
-      "Problem Solving": "解决问题能力", "Supervision / Leadership": "督导/领导能力", "Time Management": "时间管理",
-    } %}
     {% for category, factors in [
       ("Behavior", ["Attitude", "Attendance", "Punctuality", "Discipline", "Integrity/Honesty"]),
       ("Job Performance", ["Commitment", "Cooperation &amp; Team Work", "Dependability &amp; Adaptability", "Initiative", "Potentiality", "Quality Of Work"]),
       ("Knowledge", ["House Keeping (5S)", "Safety, Health &amp; Environment"]),
       ("Skills", ["Communication", "Decision Making", "Planning &amp; Organizing Ability", "Problem Solving", "Supervision / Leadership", "Time Management"]),
     ] %}
-    <tr><td class="cat-header" colspan="7">{{ t(category, cn_names[category]) }}</td></tr>
+    <tr><td class="cat-header" colspan="7">{{ t(category, APPRAISAL_CN[category]) }}</td></tr>
     {% for f in factors %}
     <tr>
-      <td class="factor">{{ (cn_names[f] if zh else f)|safe }}</td>
+      <td class="factor">{{ (APPRAISAL_CN[f|replace("&amp;", "&")]|e if zh else f)|safe }}</td>
       {% set fname = f|replace("&amp;", "&") %}
       {% set sc = ratings.get(fname) %}
       {% for n in [1, 2, 3, 4, 5] %}

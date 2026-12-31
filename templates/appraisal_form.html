@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{%- macro t(en, cn) %}<span class="l-en">{{ en }}</span><span class="l-zh">{{ cn }}</span>{% endmacro -%}
 {% block title %}New Appraisal - {{ emp.emp_id }}{% endblock %}
 {% block extra_style %}
 <style>
@@ -26,10 +27,19 @@
   .band-table td { border: 1px solid #999; padding: 6px 8px; font-size: 12.5px; text-align: center; }
   .band-table td.active-band { background: #dcfce7; font-weight: 700; border-color: #16a34a; }
   .total-row td { font-weight: 700; background: #f8f8f8; }
+  .appraisal-wrap .l-zh, .appraisal-wrap.zh .l-en { display: none; }
+  .appraisal-wrap.zh .l-zh { display: inline; }
+  .lang-switch { text-align: right; margin-bottom: 8px; }
+  .lang-switch button { padding: 6px 14px; border: 1px solid #1d4ed8; border-radius: 6px; background: #fff; color: #1d4ed8; font-weight: 600; cursor: pointer; }
+  .lang-switch button.on { background: #1d4ed8; color: #fff; }
 </style>
 {% endblock %}
 {% block content %}
 <div class="appraisal-wrap">
+<div class="lang-switch">
+  <button type="button" data-lang="en" class="on">English</button>
+  <button type="button" data-lang="zh">中文</button>
+</div>
 <div class="letterhead">
   <div class="letterhead-row">
     <img src="{{ url_for('static', filename='img/tmb_logo.jpg') }}" alt="TMB" class="tmb-logo">
@@ -38,40 +48,40 @@
   <div class="sub">Plo 192, Jalan Bakau 5, Kawasan Perindustrian Tanjung Langsat, 81700 Pasir Gudang, Johor, Malaysia.</div>
   <hr>
 </div>
-<div class="form-title">PERFORMANCE APPRAISAL FORM</div>
+<div class="form-title">{{ t('PERFORMANCE APPRAISAL FORM', '绩效考核表') }}</div>
 
 {% if error %}
-<div class="card" style="background:#fee2e2; color:var(--danger); border-color:var(--danger);">{{ error }}</div>
+<div class="card" style="background:#fee2e2; color:var(--danger); border-color:var(--danger);"><span class="l-en">{{ error }}</span><span class="l-zh">请为每一项评分（1 至 5 分）。</span></div>
 {% endif %}
 
 <form method="post">
-<h3 class="section">Employment Information</h3>
+<h3 class="section">{{ t('Employment Information', '员工资料') }}</h3>
 <table class="grid">
-  <tr><td class="label">Name</td><td>{{ emp.full_name }}</td>
-      <td class="label">Emp. No.</td><td>{{ emp.emp_id }}</td></tr>
-  <tr><td class="label">Position</td><td>{{ emp.position or "-" }}</td>
-      <td class="label">Department</td><td>{{ emp.department or "-" }}</td></tr>
-  <tr><td class="label">Date Joined</td><td>{{ emp.date_joined or "-" }}</td>
-      <td class="label">Purpose</td><td>
+  <tr><td class="label">{{ t('Name', '姓名') }}</td><td>{{ emp.full_name }}</td>
+      <td class="label">{{ t('Emp. No.', '员工编号') }}</td><td>{{ emp.emp_id }}</td></tr>
+  <tr><td class="label">{{ t('Position', '职位') }}</td><td>{{ emp.position or "-" }}</td>
+      <td class="label">{{ t('Department', '部门') }}</td><td>{{ emp.department or "-" }}</td></tr>
+  <tr><td class="label">{{ t('Date Joined', '入职日期') }}</td><td>{{ emp.date_joined or "-" }}</td>
+      <td class="label">{{ t('Purpose', '考核目的') }}</td><td>
         <select name="purpose">
-          {% for p in purposes %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
+          {% for p in purposes %}<option value="{{ p }}" data-en="{{ p }}" data-zh="{{ APPRAISAL_CN[p] }}">{{ p }}</option>{% endfor %}
         </select>
       </td></tr>
-  <tr><td class="label">Appraisal Date</td><td colspan="3"><input type="date" name="appraisal_date" value="{{ today.isoformat() }}" required></td></tr>
+  <tr><td class="label">{{ t('Appraisal Date', '考核日期') }}</td><td colspan="3"><input type="date" name="appraisal_date" value="{{ today.isoformat() }}" required></td></tr>
 </table>
 
 {% for category, factors in categories %}
-<h3 class="section">{{ category }}</h3>
+<h3 class="section">{{ t(category, APPRAISAL_CN[category]) }}</h3>
 <table class="grid rating">
   <thead>
-    <tr><th style="width:30%; text-align:left; background:#f8f8f8;">Factors</th>
-        <th>1<br>Poor</th><th>2<br>Fair</th><th>3<br>Average</th><th>4<br>Good</th><th>5<br>Excellent</th>
-        <th style="width:8%;">Score</th></tr>
+    <tr><th style="width:30%; text-align:left; background:#f8f8f8;">{{ t('Factors', '项目') }}</th>
+        <th>1<br>{{ t('Poor', '差') }}</th><th>2<br>{{ t('Fair', '尚可') }}</th><th>3<br>{{ t('Average', '一般') }}</th><th>4<br>{{ t('Good', '良好') }}</th><th>5<br>{{ t('Excellent', '优秀') }}</th>
+        <th style="width:8%;">{{ t('Score', '得分') }}</th></tr>
   </thead>
   <tbody>
     {% for f in factors %}
     <tr>
-      <td class="factor">{{ f }}</td>
+      <td class="factor">{{ t(f, APPRAISAL_CN[f]) }}</td>
       {% for score in [1,2,3,4,5] %}
       <td style="text-align:center;"><input type="radio" name="rating__{{ f }}" value="{{ score }}" class="rating-input" data-factor="{{ f }}" required></td>
       {% endfor %}
@@ -82,47 +92,47 @@
 </table>
 {% endfor %}
 
-<h3 class="section">Total</h3>
+<h3 class="section">{{ t('Total', '总分') }}</h3>
 <table class="grid">
   <tr class="total-row">
-    <td class="label">Total Points Scored</td><td id="total_score">0 <span id="max_score_display"></span></td>
-    <td class="label">Percentage</td><td id="total_pct">0%</td>
+    <td class="label">{{ t('Total Points Scored', '总得分') }}</td><td id="total_score">0 <span id="max_score_display"></span></td>
+    <td class="label">{{ t('Percentage', '百分比') }}</td><td id="total_pct">0%</td>
   </tr>
 </table>
 <table class="band-table">
   <tr>
     {% for label, points in [("Excellent", "86-100"), ("Good", "66-85"), ("Average", "51-65"), ("Fair", "36-50"), ("Poor", "01-35")] %}
-    <td id="band_{{ label }}">{{ label }} ({{ points }})</td>
+    <td id="band_{{ label }}">{{ t(label, APPRAISAL_CN[label]) }} ({{ points }})</td>
     {% endfor %}
   </tr>
 </table>
 
-<h3 class="section">Recommendation</h3>
-<p style="color:var(--muted); font-size:13px; margin-top:0;">What are your recommendations with regard to the employee's future in the organization? (tick any that apply)</p>
-<label style="display:block; margin-bottom:8px;"><input type="checkbox" name="rec_advancement"> Employee will qualify for advancement in higher level or responsibilities.</label>
-<label style="display:block; margin-bottom:8px;"><input type="checkbox" name="rec_not_yet_ready"> Employee has not yet demonstrated the level of service required.</label>
-<label style="display:block; margin-bottom:8px;"><input type="checkbox" name="rec_better_suited"> Employee is better suited for another type of work.</label>
-<label style="display:block; margin-bottom:8px;"><input type="checkbox" name="rec_training_required"> Training is required.</label>
+<h3 class="section">{{ t('Recommendation', '建议') }}</h3>
+<p style="color:var(--muted); font-size:13px; margin-top:0;">{{ t('What are your recommendations with regard to the employee\'s future in the organization? (tick any that apply)', '您对该员工在公司的前途有何建议？（可多选）') }}</p>
+<label style="display:block; margin-bottom:8px;"><input type="checkbox" name="rec_advancement"> {{ t('Employee will qualify for advancement in higher level or responsibilities.', '该员工有资格晋升至更高职级或承担更多职责。') }}</label>
+<label style="display:block; margin-bottom:8px;"><input type="checkbox" name="rec_not_yet_ready"> {{ t('Employee has not yet demonstrated the level of service required.', '该员工尚未达到所要求的工作水平。') }}</label>
+<label style="display:block; margin-bottom:8px;"><input type="checkbox" name="rec_better_suited"> {{ t('Employee is better suited for another type of work.', '该员工更适合其他类型的工作。') }}</label>
+<label style="display:block; margin-bottom:8px;"><input type="checkbox" name="rec_training_required"> {{ t('Training is required.', '需要培训。') }}</label>
 <div style="margin-top:12px;">
-  <label style="display:block; font-size:12px; color:var(--muted); margin-bottom:4px; font-weight:600;">Comments</label>
+  <label style="display:block; font-size:12px; color:var(--muted); margin-bottom:4px; font-weight:600;">{{ t('Comments', '评语') }}</label>
   <textarea name="comments" rows="4" style="width:100%;"></textarea>
 </div>
 
-<h3 class="section">Salary Recommendation</h3>
+<h3 class="section">{{ t('Salary Recommendation', '薪金建议') }}</h3>
 <table class="grid">
   <tr>
-    <td class="label">Current Salary</td>
+    <td class="label">{{ t('Current Salary', '现有薪金') }}</td>
     <td>RM {{ "%.2f"|format(emp.basic_salary or 0) }}</td>
-    <td class="label">Increment (RM)</td>
+    <td class="label">{{ t('Increment (RM)', '加薪额 (RM)') }}</td>
     <td><input type="number" step="0.01" id="increment_amount" name="increment_amount" value="0.00" style="width:140px;"></td>
-    <td class="label">New Salary</td>
+    <td class="label">{{ t('New Salary', '新薪金') }}</td>
     <td>RM <span id="new_salary_display">{{ "%.2f"|format(emp.basic_salary or 0) }}</span></td>
   </tr>
 </table>
 
 <div class="form-actions" style="margin-top:16px;">
-  <button class="btn" type="submit">Submit Appraisal</button>
-  <a class="btn secondary" href="{{ url_for('appraisal_team') }}">Cancel</a>
+  <button class="btn" type="submit">{{ t('Submit Appraisal', '提交考核') }}</button>
+  <a class="btn secondary" href="{{ url_for('appraisal_team') }}">{{ t('Cancel', '取消') }}</a>
 </div>
 </form>
 </div>
@@ -164,5 +174,17 @@ function updateNewSalary() {
 }
 document.getElementById('increment_amount').addEventListener('input', updateNewSalary);
 updateNewSalary();
+
+// Language switch: show the other wording in place, so ticked ratings are not lost
+function setLang(lang) {
+  document.querySelector('.appraisal-wrap').classList.toggle('zh', lang === 'zh');
+  document.querySelectorAll('.lang-switch button').forEach(function(b) { b.classList.toggle('on', b.dataset.lang === lang); });
+  document.querySelectorAll('select[name="purpose"] option').forEach(function(o) { o.textContent = o.dataset[lang]; });
+  try { localStorage.setItem('appraisalLang', lang); } catch (e) {}
+}
+document.querySelectorAll('.lang-switch button').forEach(function(b) {
+  b.addEventListener('click', function() { setLang(b.dataset.lang); });
+});
+try { if (localStorage.getItem('appraisalLang') === 'zh') setLang('zh'); } catch (e) {}
 </script>
 {% endblock %}

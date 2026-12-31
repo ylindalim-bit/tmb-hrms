@@ -65,7 +65,13 @@
         <td class="text">{{ lr.emp_id }} &mdash; {{ lr.full_name }}</td>
         <td class="text">{% if lr.type_label == 'Unrecorded Leave' %}<strong>{{ lr.type_label }}</strong>{% else %}{{ lr.type_label }}{% endif %}</td>
         <td class="text">{{ lr.destination or "-" }}</td>
-        <td class="text">{{ lr.start_date }}{% if lr.half_day %}<div style="font-size:11px; color:var(--muted);">Half day &mdash; {{ {'AM': 'morning off', 'PM': 'afternoon off', 'tAM': 'morning', 'tPM': 'afternoon'}[lr.half_day] }}</div>{% else %} &ndash; {{ lr.end_date }}{% endif %}</td>
+        <td class="text">{{ lr.start_date }}{% if lr.half_day %}<div style="font-size:11px; color:var(--muted);">Half day &mdash; {{ {'AM': 'morning off', 'PM': 'afternoon off', 'tAM': 'morning', 'tPM': 'afternoon'}[lr.half_day] }}</div>{% else %} &ndash; {{ lr.end_date }}{% endif %}{% if lr.source == "leave" and lr.half_day in ("AM", "PM") and hr_role != "approver" %}
+          {% set other = "afternoon off" if lr.half_day == "AM" else "morning off" %}
+          <form method="post" action="{{ url_for('leave_request_set_half_day', request_id=lr.id) }}" class="no-print" style="display:block; margin-top:2px;"
+                onsubmit="return confirm('Change this half day to {{ other }}?');">
+            <input type="hidden" name="half_day" value="{{ 'PM' if lr.half_day == 'AM' else 'AM' }}">
+            <button type="submit" style="border:0; background:none; color:#1d4ed8; cursor:pointer; font-size:11px; padding:0;">change to {{ other }}</button>
+          </form>{% endif %}</td>
         <td>{{ lr.days }}</td>
         <td class="text" style="white-space:normal; min-width:220px; max-width:380px; word-break:break-word;">{{ lr.reason or "" }}{% if lr.source == "leave" and hr_role != "approver" %}
           <form method="post" action="{{ url_for('leave_request_set_reason', request_id=lr.id) }}" class="no-print" style="display:block; margin-top:2px;"

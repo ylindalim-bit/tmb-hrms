@@ -13118,6 +13118,27 @@ def leave_request_set_reason(request_id):
     return redirect(request.referrer or url_for("leave_requests_admin"))
 
 
+@app.route("/leave-requests/<int:request_id>/half-day", methods=["POST"])
+def leave_request_set_half_day(request_id):
+    """HR: switch a Pending half-day leave between morning off (AM) and afternoon off (PM), so the employee
+    doesn't have to apply again. Pending only - an Approved one is already on attendance."""
+    if session.get("hr_role") == "approver":
+        abort(403)
+    half_day = request.form.get("half_day")
+    if half_day not in LEAVE_HALF_DAY_SESSIONS:
+        abort(400)
+    db = get_db()
+    lr = db.execute("SELECT * FROM leave_requests WHERE id=?", (request_id,)).fetchone()
+    if lr is None:
+        abort(404)
+    if lr["status"] != "Pending" or not _leave_half_day(lr):
+        return redirect(url_for("leave_requests_admin",
+                                error="Only a pending half-day request can be changed between morning and afternoon."))
+    db.execute("UPDATE leave_requests SET half_day=? WHERE id=? AND status='Pending'", (half_day, request_id))
+    db.commit()
+    return redirect(url_for("leave_requests_admin"))
+
+
 @app.route("/business-trips/<int:trip_id>/reason", methods=["POST"])
 def business_trip_set_reason(trip_id):
     """HR: add or change the reason (Purpose) on a Movement Notice, e.g. 'Renew Visa'. Only that text changes.
